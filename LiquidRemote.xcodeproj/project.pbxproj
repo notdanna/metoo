@@ -1,0 +1,448 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+/* Begin PBXBuildFile section */
+		1B2C1B37C2E692DD84849377 /* MusicBridgeClient.m in Sources */ = {isa = PBXBuildFile; fileRef = EF37A9C0A2BBDD00ADB39A8C /* MusicBridgeClient.m */; };
+		CBB9124D38ABBCA7BC8128EB /* MusicController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B25D7E90BFE7CE83773498E /* MusicController.swift */; };
+		4FC69F42C485690AD502A1C9 /* AudioStreamServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBB48E6F18D92C9658F624D1 /* AudioStreamServer.swift */; };
+		525338889ACA76278FE1439C /* NetworkEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A4CC5DEE2CA639224F2837D /* NetworkEngine.swift */; };
+		20A7D18E5838F2B93C0B5C18 /* MenuBarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA1A6D276FFC2CC64E4127C5 /* MenuBarView.swift */; };
+		A282AACFDA714B590892DE09 /* MusicBridgeCoreApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32636C3BE613557E2E0BEF9D /* MusicBridgeCoreApp.swift */; };
+		3E50BD780BFBBCA5A219872F /* BonjourBrowser.swift in Sources */ = {isa = PBXBuildFile; fileRef = C213DF2467689095B7590C4F /* BonjourBrowser.swift */; };
+		9008FBC1D9C039008DC64AF9 /* RemoteClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20DE3D104C3A91AB55FD529E /* RemoteClient.swift */; };
+		65EA20960FB55AC876515A56 /* PhoneAudioReceiver.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA4705401092AEA3F1BE9333 /* PhoneAudioReceiver.swift */; };
+		2FA6511E520C0A0DC52FF9A5 /* RemoteViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 21F022942FAA492D6C048877 /* RemoteViewModel.swift */; };
+		781F6ED9206CEFDC6EE4A4D5 /* NowPlayingLiquidView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E48D4B248F8E6DD3E43FE32A /* NowPlayingLiquidView.swift */; };
+		2627F94D38279E8650817DF3 /* AirPlaySheetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5849F4636E020AAF5347CD71 /* AirPlaySheetView.swift */; };
+		B0D3EBC83254E007D4D33FB1 /* PlaylistsQueueSheetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4628B8642311FE8262E77AB /* PlaylistsQueueSheetView.swift */; };
+		1BB857204DA338B5F1A79C9D /* SearchSheetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 690FF6A682DB8620DEA84FF7 /* SearchSheetView.swift */; };
+		A9D2B23B4085D7D1D1E281A0 /* LiquidRemoteApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 21AFE28D0CAAE1BEDE055078 /* LiquidRemoteApp.swift */; };
+		BD135E684FFE64E6EB0CD8F1 /* ScriptingBridge.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 2E2C4FEC29478B771490FA08 /* ScriptingBridge.framework */; };
+		93ABF1148D4E09C3C7BE8173 /* Network.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 9E627851D7C2A46B4DE53C59 /* Network.framework */; };
+		13E0F41F704D45BB53D58B86 /* AudioToolbox.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C946287096E3D4794682B9F7 /* AudioToolbox.framework */; };
+		1E88ADD61D7545E4E4E69192 /* AVFoundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = FB0E4248A5AD7D166F538937 /* AVFoundation.framework */; };
+		407EAD276FA6CFE84DBF18A8 /* CoreAudio.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 7791D7B9E6CBBE81D22FDAF8 /* CoreAudio.framework */; };
+		73F2261CB5146DE87C871CC0 /* Network.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 9E627851D7C2A46B4DE53C59 /* Network.framework */; };
+		86624E409CD0AA2D744307C7 /* AVFoundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = FB0E4248A5AD7D166F538937 /* AVFoundation.framework */; };
+		8B0603DC03F605C50F255F03 /* MediaPlayer.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = ADE5BFBC9927CC4DEB677CCF /* MediaPlayer.framework */; };
+		79E6FDD42690E2D429F11530 /* LiquidProtocol in Frameworks */ = {isa = PBXBuildFile; productRef = 3B51CD7A0CD512DD76EF0CBA /* LiquidProtocol */; };
+		6B0A50AEAD27C2EACB569DF5 /* LiquidProtocol in Frameworks */ = {isa = PBXBuildFile; productRef = A6E44AA6BF0D3296A4CB1111 /* LiquidProtocol */; };
+		30E1D236E36987CA0953F1B4 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A44D7DF52831CE6DFBC0E207 /* Assets.xcassets */; };
+		8A10639DDCD56C6E3587A16D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = D9E7723433C9D652F01D8021 /* Assets.xcassets */; };
+/* End PBXBuildFile section */
+/* Begin PBXFileReference section */
+		B40AB09DB06B01561C332AA2 /* MusicBridgeCore.app */ = {isa = PBXFileReference; explicitFileType = "wrapper.application"; includeInIndex = 0; path = "MusicBridgeCore.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		335DCB16828ACEBFACC08E17 /* LiquidRemote.app */ = {isa = PBXFileReference; explicitFileType = "wrapper.application"; includeInIndex = 0; path = "LiquidRemote.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		2E2C4FEC29478B771490FA08 /* ScriptingBridge.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = "ScriptingBridge.framework"; path = "System/Library/Frameworks/ScriptingBridge.framework"; sourceTree = SDKROOT; };
+		9E627851D7C2A46B4DE53C59 /* Network.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = "Network.framework"; path = "System/Library/Frameworks/Network.framework"; sourceTree = SDKROOT; };
+		C946287096E3D4794682B9F7 /* AudioToolbox.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = "AudioToolbox.framework"; path = "System/Library/Frameworks/AudioToolbox.framework"; sourceTree = SDKROOT; };
+		FB0E4248A5AD7D166F538937 /* AVFoundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = "AVFoundation.framework"; path = "System/Library/Frameworks/AVFoundation.framework"; sourceTree = SDKROOT; };
+		7791D7B9E6CBBE81D22FDAF8 /* CoreAudio.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = "CoreAudio.framework"; path = "System/Library/Frameworks/CoreAudio.framework"; sourceTree = SDKROOT; };
+		ADE5BFBC9927CC4DEB677CCF /* MediaPlayer.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = "MediaPlayer.framework"; path = "System/Library/Frameworks/MediaPlayer.framework"; sourceTree = SDKROOT; };
+		D99CC6947F6BF57368A26627 /* Music.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = "Music.h"; path = "MusicBridgeCore/Bridge/Music.h"; sourceTree = "<group>"; };
+		AB3D1D10DD6BBB63A0FC1863 /* MusicBridgeClient.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = "MusicBridgeClient.h"; path = "MusicBridgeCore/Bridge/MusicBridgeClient.h"; sourceTree = "<group>"; };
+		EF37A9C0A2BBDD00ADB39A8C /* MusicBridgeClient.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = "MusicBridgeClient.m"; path = "MusicBridgeCore/Bridge/MusicBridgeClient.m"; sourceTree = "<group>"; };
+		29FBE2657DEE0C6643AA4D49 /* MusicBridgeCore-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = "MusicBridgeCore-Bridging-Header.h"; path = "MusicBridgeCore/Bridge/MusicBridgeCore-Bridging-Header.h"; sourceTree = "<group>"; };
+		2B25D7E90BFE7CE83773498E /* MusicController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MusicController.swift"; path = "MusicBridgeCore/Core/MusicController.swift"; sourceTree = "<group>"; };
+		CBB48E6F18D92C9658F624D1 /* AudioStreamServer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AudioStreamServer.swift"; path = "MusicBridgeCore/Core/AudioStreamServer.swift"; sourceTree = "<group>"; };
+		2A4CC5DEE2CA639224F2837D /* NetworkEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "NetworkEngine.swift"; path = "MusicBridgeCore/Core/NetworkEngine.swift"; sourceTree = "<group>"; };
+		CA1A6D276FFC2CC64E4127C5 /* MenuBarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MenuBarView.swift"; path = "MusicBridgeCore/UI/MenuBarView.swift"; sourceTree = "<group>"; };
+		32636C3BE613557E2E0BEF9D /* MusicBridgeCoreApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MusicBridgeCoreApp.swift"; path = "MusicBridgeCore/MusicBridgeCoreApp.swift"; sourceTree = "<group>"; };
+		7A6062AB7F14E4758E727053 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = "Info.plist"; path = "MusicBridgeCore/Info.plist"; sourceTree = "<group>"; };
+		40649C248C35B680F251E6C6 /* MusicBridgeCore.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; name = "MusicBridgeCore.entitlements"; path = "MusicBridgeCore/MusicBridgeCore.entitlements"; sourceTree = "<group>"; };
+		A44D7DF52831CE6DFBC0E207 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = "Assets.xcassets"; path = "MusicBridgeCore/Assets.xcassets"; sourceTree = "<group>"; };
+		C213DF2467689095B7590C4F /* BonjourBrowser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "BonjourBrowser.swift"; path = "LiquidRemote/Networking/BonjourBrowser.swift"; sourceTree = "<group>"; };
+		20DE3D104C3A91AB55FD529E /* RemoteClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "RemoteClient.swift"; path = "LiquidRemote/Networking/RemoteClient.swift"; sourceTree = "<group>"; };
+		BA4705401092AEA3F1BE9333 /* PhoneAudioReceiver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "PhoneAudioReceiver.swift"; path = "LiquidRemote/Networking/PhoneAudioReceiver.swift"; sourceTree = "<group>"; };
+		21F022942FAA492D6C048877 /* RemoteViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "RemoteViewModel.swift"; path = "LiquidRemote/ViewModels/RemoteViewModel.swift"; sourceTree = "<group>"; };
+		E48D4B248F8E6DD3E43FE32A /* NowPlayingLiquidView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "NowPlayingLiquidView.swift"; path = "LiquidRemote/Views/NowPlayingLiquidView.swift"; sourceTree = "<group>"; };
+		5849F4636E020AAF5347CD71 /* AirPlaySheetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AirPlaySheetView.swift"; path = "LiquidRemote/Views/AirPlaySheetView.swift"; sourceTree = "<group>"; };
+		E4628B8642311FE8262E77AB /* PlaylistsQueueSheetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "PlaylistsQueueSheetView.swift"; path = "LiquidRemote/Views/PlaylistsQueueSheetView.swift"; sourceTree = "<group>"; };
+		690FF6A682DB8620DEA84FF7 /* SearchSheetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "SearchSheetView.swift"; path = "LiquidRemote/Views/SearchSheetView.swift"; sourceTree = "<group>"; };
+		21AFE28D0CAAE1BEDE055078 /* LiquidRemoteApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "LiquidRemoteApp.swift"; path = "LiquidRemote/LiquidRemoteApp.swift"; sourceTree = "<group>"; };
+		62E45B91CB35581631FC0286 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = "Info.plist"; path = "LiquidRemote/Info.plist"; sourceTree = "<group>"; };
+		70FFCBF279E17ECF23310223 /* LiquidRemote.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; name = "LiquidRemote.entitlements"; path = "LiquidRemote/LiquidRemote.entitlements"; sourceTree = "<group>"; };
+		D9E7723433C9D652F01D8021 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = "Assets.xcassets"; path = "LiquidRemote/Assets.xcassets"; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+/* Begin PBXFrameworksBuildPhase section */
+		FC204E643A3AD8F0CB26835A /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				BD135E684FFE64E6EB0CD8F1 /* ScriptingBridge.framework in Frameworks */,
+				93ABF1148D4E09C3C7BE8173 /* Network.framework in Frameworks */,
+				13E0F41F704D45BB53D58B86 /* AudioToolbox.framework in Frameworks */,
+				1E88ADD61D7545E4E4E69192 /* AVFoundation.framework in Frameworks */,
+				407EAD276FA6CFE84DBF18A8 /* CoreAudio.framework in Frameworks */,
+				79E6FDD42690E2D429F11530 /* LiquidProtocol in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CE4664E3F1A1C1EDD8F756F8 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				73F2261CB5146DE87C871CC0 /* Network.framework in Frameworks */,
+				86624E409CD0AA2D744307C7 /* AVFoundation.framework in Frameworks */,
+				8B0603DC03F605C50F255F03 /* MediaPlayer.framework in Frameworks */,
+				6B0A50AEAD27C2EACB569DF5 /* LiquidProtocol in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+/* Begin PBXGroup section */
+		7DE2B08A3CD72166D999E5FE = {
+			isa = PBXGroup;
+			children = (
+				A74CB67855C9A43ADDB47355 /* MusicBridgeCore */,
+				1864C37E050BFD79195C3485 /* LiquidRemote */,
+				EABFBAFB1A399B79F432AE0E /* Frameworks */,
+				550258979F7021997C570D6F /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		A74CB67855C9A43ADDB47355 /* MusicBridgeCore */ = {
+			isa = PBXGroup;
+			children = (
+				D99CC6947F6BF57368A26627,
+				AB3D1D10DD6BBB63A0FC1863,
+				EF37A9C0A2BBDD00ADB39A8C,
+				29FBE2657DEE0C6643AA4D49,
+				2B25D7E90BFE7CE83773498E,
+				CBB48E6F18D92C9658F624D1,
+				2A4CC5DEE2CA639224F2837D,
+				CA1A6D276FFC2CC64E4127C5,
+				32636C3BE613557E2E0BEF9D,
+				A44D7DF52831CE6DFBC0E207,
+				7A6062AB7F14E4758E727053,
+				40649C248C35B680F251E6C6,
+			);
+			name = MusicBridgeCore;
+			sourceTree = "<group>";
+		};
+		1864C37E050BFD79195C3485 /* LiquidRemote */ = {
+			isa = PBXGroup;
+			children = (
+				C213DF2467689095B7590C4F,
+				20DE3D104C3A91AB55FD529E,
+				BA4705401092AEA3F1BE9333,
+				21F022942FAA492D6C048877,
+				E48D4B248F8E6DD3E43FE32A,
+				5849F4636E020AAF5347CD71,
+				E4628B8642311FE8262E77AB,
+				690FF6A682DB8620DEA84FF7,
+				21AFE28D0CAAE1BEDE055078,
+				D9E7723433C9D652F01D8021,
+				62E45B91CB35581631FC0286,
+				70FFCBF279E17ECF23310223,
+			);
+			name = LiquidRemote;
+			sourceTree = "<group>";
+		};
+		EABFBAFB1A399B79F432AE0E /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				2E2C4FEC29478B771490FA08,
+				9E627851D7C2A46B4DE53C59,
+				C946287096E3D4794682B9F7,
+				FB0E4248A5AD7D166F538937,
+				7791D7B9E6CBBE81D22FDAF8,
+				ADE5BFBC9927CC4DEB677CCF,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		550258979F7021997C570D6F /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				B40AB09DB06B01561C332AA2,
+				335DCB16828ACEBFACC08E17,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+/* Begin PBXNativeTarget section */
+		1A26D2BF8A018899A1ACDC0B /* MusicBridgeCore */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 9A451CC7F5E18E461817F664;
+			buildPhases = (
+				E3E95DCA5F43DB74451C13F3 /* Sources */,
+				FC204E643A3AD8F0CB26835A /* Frameworks */,
+				9BF6BCD3F441D0B17618A301 /* Resources */,
+			);
+			buildRules = ();
+			dependencies = ();
+			name = MusicBridgeCore;
+			packageProductDependencies = (
+				3B51CD7A0CD512DD76EF0CBA /* LiquidProtocol */,
+			);
+			productName = MusicBridgeCore;
+			productReference = B40AB09DB06B01561C332AA2;
+			productType = "com.apple.product-type.application";
+		};
+		2C715AF4215E2E638852480A /* LiquidRemote */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 490455DB9A7CF69139B95EA2;
+			buildPhases = (
+				29628ACC16DBE4EBB6AEEFCB /* Sources */,
+				CE4664E3F1A1C1EDD8F756F8 /* Frameworks */,
+				35800D916D0A96E3B6781952 /* Resources */,
+			);
+			buildRules = ();
+			dependencies = ();
+			name = LiquidRemote;
+			packageProductDependencies = (
+				A6E44AA6BF0D3296A4CB1111 /* LiquidProtocol */,
+			);
+			productName = LiquidRemote;
+			productReference = 335DCB16828ACEBFACC08E17;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+/* Begin PBXProject section */
+		98F54143AB4E86B28C3AFEE0 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastUpgradeCheck = 1600;
+			};
+			buildConfigurationList = C5A8B79996CDCB687FCFCBE6;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = es;
+			hasScannedForEncodings = 0;
+			knownRegions = (en, es, Base);
+			mainGroup = 7DE2B08A3CD72166D999E5FE;
+			packageReferences = (
+				0B2C5848BF186D63E30F5575 /* XCLocalSwiftPackageReference "Packages/LiquidProtocol" */,
+			);
+			productRefGroup = 550258979F7021997C570D6F;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				1A26D2BF8A018899A1ACDC0B /* MusicBridgeCore */,
+				2C715AF4215E2E638852480A /* LiquidRemote */,
+			);
+		};
+/* End PBXProject section */
+/* Begin PBXResourcesBuildPhase section */
+		9BF6BCD3F441D0B17618A301 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				30E1D236E36987CA0953F1B4 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		35800D916D0A96E3B6781952 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				8A10639DDCD56C6E3587A16D /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+/* Begin PBXSourcesBuildPhase section */
+		E3E95DCA5F43DB74451C13F3 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				1B2C1B37C2E692DD84849377 /* MusicBridgeClient.m in Sources */,
+				CBB9124D38ABBCA7BC8128EB /* MusicController.swift in Sources */,
+				4FC69F42C485690AD502A1C9 /* AudioStreamServer.swift in Sources */,
+				525338889ACA76278FE1439C /* NetworkEngine.swift in Sources */,
+				20A7D18E5838F2B93C0B5C18 /* MenuBarView.swift in Sources */,
+				A282AACFDA714B590892DE09 /* MusicBridgeCoreApp.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		29628ACC16DBE4EBB6AEEFCB /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				3E50BD780BFBBCA5A219872F /* BonjourBrowser.swift in Sources */,
+				9008FBC1D9C039008DC64AF9 /* RemoteClient.swift in Sources */,
+				65EA20960FB55AC876515A56 /* PhoneAudioReceiver.swift in Sources */,
+				2FA6511E520C0A0DC52FF9A5 /* RemoteViewModel.swift in Sources */,
+				781F6ED9206CEFDC6EE4A4D5 /* NowPlayingLiquidView.swift in Sources */,
+				2627F94D38279E8650817DF3 /* AirPlaySheetView.swift in Sources */,
+				B0D3EBC83254E007D4D33FB1 /* PlaylistsQueueSheetView.swift in Sources */,
+				1BB857204DA338B5F1A79C9D /* SearchSheetView.swift in Sources */,
+				A9D2B23B4085D7D1D1E281A0 /* LiquidRemoteApp.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+/* Begin XCBuildConfiguration section */
+		936FDC50A361D7EBBD570BAB /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = "NO";
+				CLANG_ENABLE_MODULES = "YES";
+				CLANG_ENABLE_OBJC_ARC = "YES";
+				COPY_PHASE_STRIP = "NO";
+				ONLY_ACTIVE_ARCH = "YES";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = "5.0";
+			};
+			name = Debug;
+		};
+		C50E75786DFB097D8D6206B2 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = "NO";
+				CLANG_ENABLE_MODULES = "YES";
+				CLANG_ENABLE_OBJC_ARC = "YES";
+				SWIFT_COMPILATION_MODE = "wholemodule";
+				SWIFT_VERSION = "5.0";
+			};
+			name = Release;
+		};
+		2FE93DACDAE7CECE487A0AF4 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "AppIcon";
+				CODE_SIGN_ENTITLEMENTS = "MusicBridgeCore/MusicBridgeCore.entitlements";
+				CODE_SIGN_STYLE = "Automatic";
+				COMBINE_HIDPI_IMAGES = "YES";
+				DEVELOPMENT_TEAM = "96CM2YQ2DB";
+				ENABLE_HARDENED_RUNTIME = "NO";
+				GENERATE_INFOPLIST_FILE = "NO";
+				INFOPLIST_FILE = "MusicBridgeCore/Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = "14.2";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.dam.metoo.bridge";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = "macosx";
+				SUPPORTED_PLATFORMS = "macosx";
+				SWIFT_OBJC_BRIDGING_HEADER = "MusicBridgeCore/Bridge/MusicBridgeCore-Bridging-Header.h";
+			};
+			name = Debug;
+		};
+		C83063B4B255C5E5325CCDFF /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "AppIcon";
+				CODE_SIGN_ENTITLEMENTS = "MusicBridgeCore/MusicBridgeCore.entitlements";
+				CODE_SIGN_STYLE = "Automatic";
+				COMBINE_HIDPI_IMAGES = "YES";
+				DEVELOPMENT_TEAM = "96CM2YQ2DB";
+				ENABLE_HARDENED_RUNTIME = "NO";
+				GENERATE_INFOPLIST_FILE = "NO";
+				INFOPLIST_FILE = "MusicBridgeCore/Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = "14.2";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.dam.metoo.bridge";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = "macosx";
+				SUPPORTED_PLATFORMS = "macosx";
+				SWIFT_OBJC_BRIDGING_HEADER = "MusicBridgeCore/Bridge/MusicBridgeCore-Bridging-Header.h";
+			};
+			name = Release;
+		};
+		C6657F05B84F05A26D8A437A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "AppIcon";
+				CODE_SIGN_ENTITLEMENTS = "LiquidRemote/LiquidRemote.entitlements";
+				CODE_SIGN_STYLE = "Automatic";
+				DEVELOPMENT_TEAM = "96CM2YQ2DB";
+				GENERATE_INFOPLIST_FILE = "NO";
+				INFOPLIST_FILE = "LiquidRemote/Info.plist";
+				IPHONEOS_DEPLOYMENT_TARGET = "17.0";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "com.dam.metoo";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = "iphoneos";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		D89A160FA3D5BE04F3B87256 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "AppIcon";
+				CODE_SIGN_ENTITLEMENTS = "LiquidRemote/LiquidRemote.entitlements";
+				CODE_SIGN_STYLE = "Automatic";
+				DEVELOPMENT_TEAM = "96CM2YQ2DB";
+				GENERATE_INFOPLIST_FILE = "NO";
+				INFOPLIST_FILE = "LiquidRemote/Info.plist";
+				IPHONEOS_DEPLOYMENT_TARGET = "17.0";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "com.dam.metoo";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = "iphoneos";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+/* Begin XCConfigurationList section */
+		C5A8B79996CDCB687FCFCBE6 /* Build configuration list for PBXProject */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				936FDC50A361D7EBBD570BAB /* Debug */,
+				C50E75786DFB097D8D6206B2 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		9A451CC7F5E18E461817F664 /* Build configuration list for PBXNativeTarget "MusicBridgeCore" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				2FE93DACDAE7CECE487A0AF4 /* Debug */,
+				C83063B4B255C5E5325CCDFF /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		490455DB9A7CF69139B95EA2 /* Build configuration list for PBXNativeTarget "LiquidRemote" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C6657F05B84F05A26D8A437A /* Debug */,
+				D89A160FA3D5BE04F3B87256 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+/* Begin XCLocalSwiftPackageReference section */
+		0B2C5848BF186D63E30F5575 /* XCLocalSwiftPackageReference "Packages/LiquidProtocol" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/LiquidProtocol;
+		};
+/* End XCLocalSwiftPackageReference section */
+/* Begin XCSwiftPackageProductDependency section */
+		3B51CD7A0CD512DD76EF0CBA /* LiquidProtocol */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 0B2C5848BF186D63E30F5575;
+			productName = LiquidProtocol;
+		};
+		A6E44AA6BF0D3296A4CB1111 /* LiquidProtocol */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 0B2C5848BF186D63E30F5575;
+			productName = LiquidProtocol;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 98F54143AB4E86B28C3AFEE0 /* Project object */;
+}
