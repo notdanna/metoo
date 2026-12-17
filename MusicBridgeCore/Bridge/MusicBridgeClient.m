@@ -244,8 +244,31 @@ static NSString * const kMusicBundleIdentifier = @"com.apple.Music";
 
             NSInteger startIdx = MAX(0, currentIdx - 3);
             NSInteger endIdx = MIN(count, startIdx + 25);
-            for (NSInteger i = startIdx; i < endIdx; i++) {
-                [queueList addObject:[self trackInfoFromTrack:tracks[i] currentPersistentID:currentPID]];
+
+            // Bulk KVC fetch when playlist is modest size (5 AppleEvents instead of 25 * 7 = 175!)
+            if (count <= 300) {
+                NSArray *names = [tracks arrayByApplyingSelector:@selector(name)];
+                NSArray *artists = [tracks arrayByApplyingSelector:@selector(artist)];
+                NSArray *albums = [tracks arrayByApplyingSelector:@selector(album)];
+                NSArray *durations = [tracks arrayByApplyingSelector:@selector(duration)];
+                NSArray *trackNumbers = [tracks arrayByApplyingSelector:@selector(trackNumber)];
+
+                for (NSInteger i = startIdx; i < endIdx; i++) {
+                    NSString *pid = (i < (NSInteger)allPIDs.count && [allPIDs[i] isKindOfClass:[NSString class]]) ? allPIDs[i] : nil;
+                    MusicTrackInfo *info = [[MusicTrackInfo alloc] init];
+                    info.trackID = pid.length > 0 ? [NSString stringWithFormat:@"music:track:%@", pid] : [NSString stringWithFormat:@"music:idx:%ld", (long)i];
+                    info.name = (i < (NSInteger)names.count && [names[i] isKindOfClass:[NSString class]]) ? names[i] : @"";
+                    info.artist = (i < (NSInteger)artists.count && [artists[i] isKindOfClass:[NSString class]]) ? artists[i] : @"";
+                    info.album = (i < (NSInteger)albums.count && [albums[i] isKindOfClass:[NSString class]]) ? albums[i] : @"";
+                    info.duration = (i < (NSInteger)durations.count && [durations[i] isKindOfClass:[NSNumber class]]) ? [durations[i] doubleValue] : 0.0;
+                    info.trackNumber = (i < (NSInteger)trackNumbers.count && [trackNumbers[i] isKindOfClass:[NSNumber class]]) ? [trackNumbers[i] integerValue] : 0;
+                    info.isCurrent = (currentPID != nil && pid.length > 0 && [pid isEqualToString:currentPID]);
+                    [queueList addObject:info];
+                }
+            } else {
+                for (NSInteger i = startIdx; i < endIdx; i++) {
+                    [queueList addObject:[self trackInfoFromTrack:tracks[i] currentPersistentID:currentPID]];
+                }
             }
         } else {
             NSString *album = app.currentTrack.album;
@@ -282,17 +305,21 @@ static NSString * const kMusicBundleIdentifier = @"com.apple.Music";
 }
 
 - (nullable NSData *)jpegDataFromRawBytes:(NSData *)rawData {
+    return [self jpegDataFromRawBytes:rawData maxPixelSize:720 quality:0.78];
+}
+
+- (nullable NSData *)jpegDataFromRawBytes:(NSData *)rawData maxPixelSize:(NSInteger)maxPixelSize quality:(double)quality {
     if (rawData.length < 4) {
         return nil;
     }
 
-    // Hardware-accelerated resize to max 720px & JPEG 0.78 (~40-70 KB, transfers in <5ms)
+    // Hardware-accelerated resize & JPEG encode
     CGImageSourceRef source = CGImageSourceCreateWithData((__bridge CFDataRef)rawData, NULL);
     if (source) {
         NSDictionary *thumbOpts = @{
             (id)kCGImageSourceCreateThumbnailFromImageAlways: @YES,
             (id)kCGImageSourceCreateThumbnailWithTransform: @YES,
-            (id)kCGImageSourceThumbnailMaxPixelSize: @720
+            (id)kCGImageSourceThumbnailMaxPixelSize: @(maxPixelSize)
         };
         CGImageRef cgThumb = CGImageSourceCreateThumbnailAtIndex(source, 0, (__bridge CFDictionaryRef)thumbOpts);
         CFRelease(source);
@@ -307,7 +334,7 @@ static NSString * const kMusicBundleIdentifier = @"com.apple.Music";
             );
             if (dest) {
                 NSDictionary *encodeOpts = @{
-                    (id)kCGImageDestinationLossyCompressionQuality: @0.78
+                    (id)kCGImageDestinationLossyCompressionQuality: @(quality)
                 };
                 CGImageDestinationAddImage(dest, cgThumb, (__bridge CFDictionaryRef)encodeOpts);
                 BOOL ok = CGImageDestinationFinalize(dest);
@@ -325,12 +352,264 @@ static NSString * const kMusicBundleIdentifier = @"com.apple.Music";
     NSBitmapImageRep *rep = [NSBitmapImageRep imageRepWithData:rawData];
     if (rep) {
         NSData *jpeg = [rep representationUsingType:NSBitmapImageFileTypeJPEG
-                                         properties:@{NSImageCompressionFactor: @0.78}];
+                                         properties:@{NSImageCompressionFactor: @(quality)}];
         if (jpeg.length > 0) {
             return jpeg;
         }
     }
     return rawData;
+}
+
+- (nullable NSData *)extractArtworkDataFromTrack:(MusicTrack *)track maxPixelSize:(NSInteger)maxPixelSize quality:(double)quality {
+    SBElementArray<MusicArtwork *> *artworks = [track artworks];
+    if (artworks.count == 0) {
+        return nil;
+    }
+    MusicArtwork *artwork = artworks.firstObject;
+
+    id raw = artwork.rawData;
+    if ([raw isKindOfClass:[NSData class]]) {
+        NSData *result = [self jpegDataFromRawBytes:(NSData *)raw maxPixelSize:maxPixelSize quality:quality];
+        if (result.length > 0) {
+            return result;
+        }
+    } else if ([raw isKindOfClass:[NSAppleEventDescriptor class]]) {
+        NSData *descData = [(NSAppleEventDescriptor *)raw data];
+        NSData *result = [self jpegDataFromRawBytes:descData maxPixelSize:maxPixelSize quality:quality];
+        if (result.length > 0) {
+            return result;
+        }
+    }
+
+    NSImage *image = artwork.data;
+    if ([image isKindOfClass:[NSImage class]]) {
+        NSData *tiffData = [image TIFFRepresentation];
+        if (tiffData) {
+            NSData *result = [self jpegDataFromRawBytes:tiffData maxPixelSize:maxPixelSize quality:quality];
+            if (result.length > 0) {
+                return result;
+            }
+        }
+    }
+    return nil;
+}
+
+- (MusicESpK)specialKindFromValue:(id)val {
+    if ([val isKindOfClass:[NSNumber class]]) {
+        return (MusicESpK)[val unsignedIntValue];
+    }
+    if ([val isKindOfClass:[NSAppleEventDescriptor class]]) {
+        return (MusicESpK)[(NSAppleEventDescriptor *)val enumCodeValue];
+    }
+    return MusicESpKNone;
+}
+
+- (nullable CGImageRef)cgImageFromTrack:(MusicTrack *)track maxPixelSize:(NSInteger)maxPixelSize CF_RETURNS_RETAINED {
+    SBElementArray<MusicArtwork *> *artworks = [track artworks];
+    if (artworks.count == 0) {
+        return NULL;
+    }
+    MusicArtwork *artwork = artworks.firstObject;
+    NSData *rawBytes = nil;
+
+    id raw = artwork.rawData;
+    if ([raw isKindOfClass:[NSData class]]) {
+        rawBytes = (NSData *)raw;
+    } else if ([raw isKindOfClass:[NSAppleEventDescriptor class]]) {
+        rawBytes = [(NSAppleEventDescriptor *)raw data];
+    } else {
+        NSImage *image = artwork.data;
+        if ([image isKindOfClass:[NSImage class]]) {
+            rawBytes = [image TIFFRepresentation];
+        }
+    }
+    if (rawBytes.length < 4) {
+        return NULL;
+    }
+
+    CGImageSourceRef source = CGImageSourceCreateWithData((__bridge CFDataRef)rawBytes, NULL);
+    if (!source) {
+        return NULL;
+    }
+    NSDictionary *thumbOpts = @{
+        (id)kCGImageSourceCreateThumbnailFromImageAlways: @YES,
+        (id)kCGImageSourceCreateThumbnailWithTransform: @YES,
+        (id)kCGImageSourceThumbnailMaxPixelSize: @(maxPixelSize)
+    };
+    CGImageRef cgImg = CGImageSourceCreateThumbnailAtIndex(source, 0, (__bridge CFDictionaryRef)thumbOpts);
+    CFRelease(source);
+    return cgImg;
+}
+
+- (nullable NSData *)encodeCGImageAsJPEG:(CGImageRef)cgImage quality:(double)quality {
+    if (!cgImage) {
+        return nil;
+    }
+    NSMutableData *outData = [NSMutableData data];
+    CGImageDestinationRef dest = CGImageDestinationCreateWithData(
+        (__bridge CFMutableDataRef)outData,
+        CFSTR("public.jpeg"),
+        1,
+        NULL
+    );
+    if (!dest) {
+        return nil;
+    }
+    NSDictionary *encodeOpts = @{
+        (id)kCGImageDestinationLossyCompressionQuality: @(quality)
+    };
+    CGImageDestinationAddImage(dest, cgImage, (__bridge CFDictionaryRef)encodeOpts);
+    BOOL ok = CGImageDestinationFinalize(dest);
+    CFRelease(dest);
+    return (ok && outData.length > 0) ? outData : nil;
+}
+
+- (nullable NSData *)playlistThumbnailJPEGDataForPlaylistID:(NSString *)playlistID {
+    MusicApplication *app = [self musicAppLaunchingIfNeeded:NO];
+    if (!app || !app.isRunning || playlistID.length == 0) {
+        return nil;
+    }
+
+    NSString *targetPID = [self stripPrefix:playlistID prefix:@"music:playlist:"];
+    @try {
+        SBElementArray<MusicPlaylist *> *playlists = [app playlists];
+        NSArray *pids = [playlists arrayByApplyingSelector:@selector(persistentID)];
+        NSUInteger matchIdx = [pids indexOfObject:targetPID];
+        if (matchIdx == NSNotFound || matchIdx >= playlists.count) {
+            return nil;
+        }
+
+        MusicPlaylist *pl = playlists[matchIdx];
+
+        // 1. Check if Apple Music exposes a direct playlist-level artwork first
+        @try {
+            SBElementArray<MusicArtwork *> *plArts = [pl artworks];
+            if (plArts.count > 0) {
+                MusicArtwork *art = plArts.firstObject;
+                id raw = art.rawData;
+                NSData *rawData = [raw isKindOfClass:[NSData class]] ? (NSData *)raw :
+                    ([raw isKindOfClass:[NSAppleEventDescriptor class]] ? [(NSAppleEventDescriptor *)raw data] : nil);
+                if (rawData.length > 4) {
+                    NSData *jpeg = [self jpegDataFromRawBytes:rawData maxPixelSize:160 quality:0.72];
+                    if (jpeg.length > 0) {
+                        return jpeg;
+                    }
+                }
+            }
+        } @catch (NSException *inner) {}
+
+        // 2. Otherwise compose a crisp 160x160 2x2 Apple Music mosaic from up to 4 distinct albums
+        SBElementArray<MusicTrack *> *tracks = [pl tracks];
+        NSInteger trackCount = (NSInteger)tracks.count;
+        if (trackCount == 0) {
+            return nil;
+        }
+
+        // Bulk-fetch album names in 1 AppleEvent to jump directly to distinct albums
+        NSArray *albums = [tracks arrayByApplyingSelector:@selector(album)];
+        NSMutableSet<NSString *> *seenAlbums = [NSMutableSet set];
+        NSMutableArray<NSNumber *> *candidateIndices = [NSMutableArray array];
+
+        NSInteger scanLimit = MIN(trackCount, 80);
+        for (NSInteger i = 0; i < scanLimit && candidateIndices.count < 8; i++) {
+            NSString *alb = (i < (NSInteger)albums.count && [albums[i] isKindOfClass:[NSString class]]) ? albums[i] : @"";
+            NSString *key = alb.length > 0 ? alb.lowercaseString : [NSString stringWithFormat:@"idx_%ld", (long)i];
+            if (![seenAlbums containsObject:key]) {
+                [seenAlbums addObject:key];
+                [candidateIndices addObject:@(i)];
+            }
+        }
+
+        CGImageRef tileImages[4] = { NULL, NULL, NULL, NULL };
+        NSInteger tileCount = 0;
+
+        for (NSNumber *idxNum in candidateIndices) {
+            if (tileCount >= 4) {
+                break;
+            }
+            NSInteger idx = idxNum.integerValue;
+            CGImageRef img = [self cgImageFromTrack:tracks[idx] maxPixelSize:96];
+            if (img) {
+                tileImages[tileCount++] = img;
+            }
+        }
+
+        if (tileCount == 0) {
+            return nil;
+        }
+
+        NSData *resultData = nil;
+        if (tileCount < 4) {
+            // Fewer than 4 distinct covers: encode the primary cover cleanly at 160px
+            CGImageRef single = [self cgImageFromTrack:tracks[candidateIndices.firstObject.integerValue] maxPixelSize:160];
+            if (single) {
+                resultData = [self encodeCGImageAsJPEG:single quality:0.72];
+                CGImageRelease(single);
+            } else {
+                resultData = [self encodeCGImageAsJPEG:tileImages[0] quality:0.72];
+            }
+        } else {
+            // Render crisp 160x160 2x2 grid mosaic (80x80 per tile, aspect-fill cropped)
+            const size_t canvasSize = 160;
+            const size_t half = 80;
+            CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB();
+            CGContextRef ctx = CGBitmapContextCreate(
+                NULL,
+                canvasSize,
+                canvasSize,
+                8,
+                canvasSize * 4,
+                cs,
+                (CGBitmapInfo)kCGImageAlphaPremultipliedLast
+            );
+            CGColorSpaceRelease(cs);
+
+            if (ctx) {
+                CGContextSetInterpolationQuality(ctx, kCGInterpolationHigh);
+                CGRect rects[4] = {
+                    CGRectMake(0, half, half, half),      // top-left
+                    CGRectMake(half, half, half, half),   // top-right
+                    CGRectMake(0, 0, half, half),         // bottom-left
+                    CGRectMake(half, 0, half, half)       // bottom-right
+                };
+                for (NSInteger t = 0; t < 4; t++) {
+                    CGImageRef tile = tileImages[t];
+                    CGFloat iw = (CGFloat)CGImageGetWidth(tile);
+                    CGFloat ih = (CGFloat)CGImageGetHeight(tile);
+                    CGRect dst = rects[t];
+                    CGContextSaveGState(ctx);
+                    CGContextClipToRect(ctx, dst);
+                    if (iw > 0 && ih > 0) {
+                        CGFloat scale = MAX(dst.size.width / iw, dst.size.height / ih);
+                        CGFloat drawW = iw * scale;
+                        CGFloat drawH = ih * scale;
+                        CGRect drawRect = CGRectMake(
+                            dst.origin.x + (dst.size.width - drawW) / 2.0,
+                            dst.origin.y + (dst.size.height - drawH) / 2.0,
+                            drawW,
+                            drawH
+                        );
+                        CGContextDrawImage(ctx, drawRect, tile);
+                    }
+                    CGContextRestoreGState(ctx);
+                }
+
+                CGImageRef composite = CGBitmapContextCreateImage(ctx);
+                CGContextRelease(ctx);
+                if (composite) {
+                    resultData = [self encodeCGImageAsJPEG:composite quality:0.72];
+                    CGImageRelease(composite);
+                }
+            }
+        }
+
+        for (NSInteger t = 0; t < tileCount; t++) {
+            CGImageRelease(tileImages[t]);
+        }
+        return resultData;
+    } @catch (NSException *exception) {
+        return nil;
+    }
 }
 
 - (nullable NSData *)currentArtworkJPEGDataForTrackID:(NSString * _Nullable * _Nullable)outTrackID {
@@ -489,25 +768,104 @@ static NSString * const kMusicBundleIdentifier = @"com.apple.Music";
 
     NSMutableArray<MusicPlaylistInfo *> *results = [NSMutableArray array];
     @try {
-        NSArray<MusicPlaylist *> *playlists = (NSArray<MusicPlaylist *> *)[app playlists];
-        for (MusicPlaylist *pl in playlists) {
-            if (!pl.visible) {
+        SBElementArray<MusicPlaylist *> *playlists = [app playlists];
+        NSArray *visibles = [playlists arrayByApplyingSelector:@selector(visible)];
+        NSArray *kinds = [playlists arrayByApplyingSelector:@selector(specialKind)];
+        NSArray *pids = [playlists arrayByApplyingSelector:@selector(persistentID)];
+        NSArray *names = [playlists arrayByApplyingSelector:@selector(name)];
+        NSArray *durations = [playlists arrayByApplyingSelector:@selector(duration)];
+
+        NSUInteger count = names.count;
+        for (NSUInteger i = 0; i < count; i++) {
+            BOOL visible = (i < visibles.count && [visibles[i] isKindOfClass:[NSNumber class]]) ? [visibles[i] boolValue] : YES;
+            if (!visible) {
                 continue;
             }
-            MusicESpK kind = pl.specialKind;
-            if (kind == MusicESpKLibrary || kind == MusicESpKFolder) {
+            MusicESpK kind = (i < kinds.count) ? [self specialKindFromValue:kinds[i]] : MusicESpKNone;
+            if (kind == MusicESpKLibrary || kind == MusicESpKFolder || kind == MusicESpKMusic) {
                 continue;
             }
+
             MusicPlaylistInfo *info = [[MusicPlaylistInfo alloc] init];
-            NSString *pid = pl.persistentID ?: [NSString stringWithFormat:@"%ld", (long)[pl id]];
+            NSString *pid = (i < pids.count && [pids[i] isKindOfClass:[NSString class]]) ? pids[i] : [NSString stringWithFormat:@"%lu", (unsigned long)i];
             info.playlistID = [NSString stringWithFormat:@"music:playlist:%@", pid];
-            info.name = pl.name ?: @"Playlist";
-            info.trackCount = [pl tracks].count;
-            info.duration = pl.duration;
+            info.name = [names[i] isKindOfClass:[NSString class]] ? names[i] : @"Playlist";
+            info.duration = (i < durations.count && [durations[i] isKindOfClass:[NSNumber class]]) ? [durations[i] integerValue] : 0;
+
+            @try {
+                info.trackCount = [playlists[i] tracks].count;
+            } @catch (NSException *inner) {
+                info.trackCount = 0;
+            }
             [results addObject:info];
         }
     } @catch (NSException *exception) {}
 
+    return results;
+}
+
+- (NSArray<MusicTrackInfo *> *)fetchAllLibraryTracks {
+    MusicApplication *app = [self musicAppLaunchingIfNeeded:NO];
+    if (!app || !app.isRunning) {
+        return @[];
+    }
+
+    NSMutableArray<MusicTrackInfo *> *results = [NSMutableArray array];
+    long previousTimeout = self.rawApp.timeout;
+    self.rawApp.timeout = 12 * 60; // Allow up to 12s for bulk KVC on large libraries
+
+    @try {
+        SBElementArray<MusicPlaylist *> *playlists = [app playlists];
+        NSArray *kinds = [playlists arrayByApplyingSelector:@selector(specialKind)];
+        MusicPlaylist *library = nil;
+        for (NSUInteger i = 0; i < kinds.count; i++) {
+            MusicESpK kind = [self specialKindFromValue:kinds[i]];
+            if (kind == MusicESpKMusic) {
+                library = playlists[i];
+                break;
+            }
+            if (kind == MusicESpKLibrary && !library) {
+                library = playlists[i];
+            }
+        }
+        if (!library && playlists.count > 0) {
+            library = playlists.firstObject;
+        }
+        if (!library) {
+            self.rawApp.timeout = previousTimeout;
+            return @[];
+        }
+
+        // Bulk KVC fetch: reads the ENTIRE library in just 6 AppleEvents total instead of N*7!
+        SBElementArray<MusicTrack *> *tracks = [library tracks];
+        NSArray *pids = [tracks arrayByApplyingSelector:@selector(persistentID)];
+        NSArray *names = [tracks arrayByApplyingSelector:@selector(name)];
+        NSArray *artists = [tracks arrayByApplyingSelector:@selector(artist)];
+        NSArray *albums = [tracks arrayByApplyingSelector:@selector(album)];
+        NSArray *durations = [tracks arrayByApplyingSelector:@selector(duration)];
+        NSArray *trackNumbers = [tracks arrayByApplyingSelector:@selector(trackNumber)];
+
+        NSUInteger count = MIN(pids.count, names.count);
+        results = [NSMutableArray arrayWithCapacity:count];
+        for (NSUInteger i = 0; i < count; i++) {
+            NSString *pid = [pids[i] isKindOfClass:[NSString class]] ? pids[i] : nil;
+            NSString *name = [names[i] isKindOfClass:[NSString class]] ? names[i] : @"";
+            if (pid.length == 0 || name.length == 0) {
+                continue;
+            }
+            MusicTrackInfo *info = [[MusicTrackInfo alloc] init];
+            info.trackID = [NSString stringWithFormat:@"music:track:%@", pid];
+            info.name = name;
+            info.artist = (i < artists.count && [artists[i] isKindOfClass:[NSString class]]) ? artists[i] : @"";
+            info.album = (i < albums.count && [albums[i] isKindOfClass:[NSString class]]) ? albums[i] : @"";
+            info.duration = (i < durations.count && [durations[i] isKindOfClass:[NSNumber class]]) ? [durations[i] doubleValue] : 0.0;
+            info.trackNumber = (i < trackNumbers.count && [trackNumbers[i] isKindOfClass:[NSNumber class]]) ? [trackNumbers[i] integerValue] : 0;
+            info.isCurrent = NO;
+            [results addObject:info];
+        }
+    } @catch (NSException *exception) {}
+
+    self.rawApp.timeout = previousTimeout;
     return results;
 }
 

@@ -51,6 +51,7 @@ NS_ASSUME_NONNULL_BEGIN
 - (NSArray<MusicAirPlayInfo *> *)fetchAirPlayDevices;
 - (NSArray<MusicTrackInfo *> *)fetchQueueForCurrentTrackID:(nullable NSString *)trackID;
 - (nullable NSData *)currentArtworkJPEGDataForTrackID:(NSString * _Nullable * _Nullable)outTrackID;
+- (nullable NSData *)playlistThumbnailJPEGDataForPlaylistID:(NSString *)playlistID;
 
 - (void)playPause;
 - (void)nextTrack;
@@ -63,6 +64,7 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)selectAirPlayDeviceNamed:(NSString *)deviceName;
 
 - (NSArray<MusicPlaylistInfo *> *)fetchPlaylists;
+- (NSArray<MusicTrackInfo *> *)fetchAllLibraryTracks;
 - (void)playPlaylistWithID:(NSString *)playlistID;
 - (void)playTrackWithID:(NSString *)trackID;
 - (nullable MusicTrackInfo *)trackInfoForTrackID:(NSString *)trackID;
