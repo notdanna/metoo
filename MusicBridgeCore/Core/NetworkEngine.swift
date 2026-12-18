@@ -126,7 +126,11 @@ final class NetworkEngine: ObservableObject {
             guard let self else { return }
             switch state {
             case .ready:
-                // Push current state immediately upon connection
+                // Push cached state immediately (<1ms) so iOS renders Now Playing without waiting for ScriptingBridge
+                if let instantState = MusicController.shared.instantCachedState() {
+                    self.send(envelope: .stateUpdate(instantState), to: connection)
+                }
+                // Then verify & refresh live state asynchronously
                 MusicController.shared.refreshState { stateData in
                     self.send(envelope: .stateUpdate(stateData), to: connection)
                 }
@@ -268,17 +272,58 @@ final class NetworkEngine: ObservableObject {
                 return
             }
 
-            guard pathOnly == "/artwork/current" || pathOnly == "/artwork/current.jpg" else {
-                self.sendHTTPResponse(status: "404 Not Found", headers: [:], body: nil, over: connection)
-                return
-            }
-
             var ifNoneMatch: String?
             for line in lines.dropFirst() {
                 if line.lowercased().hasPrefix("if-none-match:") {
                     ifNoneMatch = line.dropFirst("if-none-match:".count).trimmingCharacters(in: .whitespaces)
                     break
                 }
+            }
+
+            if pathOnly == "/artwork/playlist" || pathOnly == "/artwork/playlist.jpg" {
+                guard let playlistID = requestedTrackID, !playlistID.isEmpty else {
+                    self.sendHTTPResponse(status: "400 Bad Request", headers: [:], body: nil, over: connection)
+                    return
+                }
+                MusicController.shared.playlistThumbnail(forPlaylistID: playlistID, matchingETag: ifNoneMatch) { result in
+                    switch result {
+                    case .notModified(let etag):
+                        self.sendHTTPResponse(
+                            status: "304 Not Modified",
+                            headers: [
+                                "ETag": etag,
+                                "Cache-Control": "public, max-age=3600"
+                            ],
+                            body: nil,
+                            over: connection
+                        )
+                    case .found(let jpegData, let etag):
+                        self.sendHTTPResponse(
+                            status: "200 OK",
+                            headers: [
+                                "Content-Type": "image/jpeg",
+                                "Content-Length": "\(jpegData.count)",
+                                "ETag": etag,
+                                "Cache-Control": "public, max-age=3600"
+                            ],
+                            body: jpegData,
+                            over: connection
+                        )
+                    case .notFound:
+                        self.sendHTTPResponse(
+                            status: "404 Not Found",
+                            headers: ["Cache-Control": "public, max-age=300"],
+                            body: nil,
+                            over: connection
+                        )
+                    }
+                }
+                return
+            }
+
+            guard pathOnly == "/artwork/current" || pathOnly == "/artwork/current.jpg" else {
+                self.sendHTTPResponse(status: "404 Not Found", headers: [:], body: nil, over: connection)
+                return
             }
 
             MusicController.shared.currentArtwork(requestedTrackID: requestedTrackID, matchingETag: ifNoneMatch) { result in
