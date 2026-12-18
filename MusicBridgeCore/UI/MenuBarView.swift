@@ -1,8 +1,10 @@
 import SwiftUI
+import AppKit
 
 struct MenuBarView: View {
     @ObservedObject var controller: MusicController
     @ObservedObject var network: NetworkEngine
+    @State private var copiedIP = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -52,9 +54,33 @@ struct MenuBarView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     Spacer()
-                    Text(controller.isMusicRunning ? "Abierto" : "En espera")
+                    Text(controller.isMusicRunning ? LocalizedStringKey("Abierto") : LocalizedStringKey("En espera"))
                         .font(.caption.weight(.medium))
                         .foregroundStyle(controller.isMusicRunning ? .primary : .secondary)
+                }
+
+                Divider()
+                    .opacity(0.5)
+
+                HStack {
+                    Label("Dirección", systemImage: "network")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Button {
+                        NSPasteboard.general.clearContents()
+                        NSPasteboard.general.setString(network.localIPAddress, forType: .string)
+                        copiedIP = true
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                            copiedIP = false
+                        }
+                    } label: {
+                        Text(copiedIP ? String(localized: "Copiada") : network.localIPAddress)
+                            .font(.caption.monospaced().weight(.medium))
+                            .foregroundStyle(copiedIP ? .green : .primary)
+                    }
+                    .buttonStyle(.plain)
+                    .help("Haz clic para copiar la IP local")
                 }
             }
             .padding(10)
@@ -89,19 +115,19 @@ struct MenuBarView: View {
 
     private var statusSummary: String {
         if !network.isRunning {
-            return "Sin conexión"
+            return String(localized: "Sin conexión")
         }
         if network.connectedClientsCount > 0 {
-            return "Conectado"
+            return String(localized: "Conectado")
         }
-        return "Listo para conectar"
+        return String(localized: "Listo para conectar")
     }
 
     private var connectedDevicesLabel: String {
         switch network.connectedClientsCount {
-        case 0: return "Ninguno"
-        case 1: return "1 iPhone"
-        default: return "\(network.connectedClientsCount) dispositivos"
+        case 0: return String(localized: "Ninguno")
+        case 1: return String(localized: "1 iPhone")
+        default: return String(localized: "\(network.connectedClientsCount) dispositivos")
         }
     }
 }
