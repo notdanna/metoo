@@ -67,6 +67,27 @@ struct NowPlayingLiquidView: View {
         .onAppear {
             localVolume = viewModel.volume
         }
+        .overlay(alignment: .bottom) {
+            if let toast = viewModel.toastMessage,
+               !viewModel.showSearchSheet,
+               !viewModel.showPlaylistsSheet,
+               !viewModel.showDevicePicker,
+               !viewModel.showMacPicker {
+                HStack(spacing: 8) {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.footnote.weight(.semibold))
+                    Text(toast)
+                        .font(.footnote.weight(.semibold))
+                }
+                .foregroundStyle(.white)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 10)
+                .liquidGlassCapsuleSurface(interactive: false)
+                .shadow(color: .black.opacity(0.28), radius: 14, y: 6)
+                .padding(.bottom, 74)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
         .sheet(isPresented: $viewModel.showDevicePicker) {
             AirPlaySheetView(viewModel: viewModel)
         }
@@ -162,11 +183,11 @@ struct NowPlayingLiquidView: View {
 
     private var statusAccessibilityText: String {
         switch viewModel.connectionStatus {
-        case .connected(let name): return "Conectado a \(name)"
-        case .connecting(let name): return "Conectando a \(name)"
-        case .searching: return "Buscando Mac"
-        case .paused: return "En pausa"
-        case .disconnected: return "Sin conexión"
+        case .connected(let name): return String(localized: "Conectado a \(name)")
+        case .connecting(let name): return String(localized: "Conectando a \(name)")
+        case .searching: return String(localized: "Buscando Mac")
+        case .paused: return String(localized: "En pausa")
+        case .disconnected: return String(localized: "Sin conexión")
         }
     }
 
@@ -233,7 +254,7 @@ struct NowPlayingLiquidView: View {
                         viewModel.toggleShuffle()
                     } label: {
                         Label(
-                            viewModel.shuffleEnabled ? "Desactivar aleatorio" : "Activar aleatorio",
+                            viewModel.shuffleEnabled ? String(localized: "Desactivar aleatorio") : String(localized: "Activar aleatorio"),
                             systemImage: "shuffle"
                         )
                     }
@@ -458,9 +479,9 @@ struct NowPlayingLiquidView: View {
 
     private var repeatMenuLabel: String {
         switch viewModel.repeatMode {
-        case .off: return "Repetir: Desactivado"
-        case .all: return "Repetir: Todo"
-        case .one: return "Repetir: Una canción"
+        case .off: return String(localized: "Repetir: Desactivado")
+        case .all: return String(localized: "Repetir: Todo")
+        case .one: return String(localized: "Repetir: Una canción")
         }
     }
 
@@ -533,92 +554,344 @@ private struct AppleMusicTransportButtonStyle: ButtonStyle {
     }
 }
 
-// MARK: - Translucent Glass Mac Picker Sheet (Consistent with Search, Queue & AirPlay)
+// MARK: - Native iOS 26 Liquid Glass Shared Components (with iOS 17–18 Fallback)
+
+struct LiquidGlassContainerView<Content: View>: View {
+    let spacing: CGFloat
+    @ViewBuilder let content: () -> Content
+
+    init(spacing: CGFloat = 10, @ViewBuilder content: @escaping () -> Content) {
+        self.spacing = spacing
+        self.content = content
+    }
+
+    var body: some View {
+        if #available(iOS 26.0, *) {
+            GlassEffectContainer(spacing: spacing) {
+                content()
+            }
+        } else {
+            content()
+        }
+    }
+}
+
+struct LiquidGlassPillButton: View {
+    let title: LocalizedStringKey
+    var isIconOnly: Bool = false
+    var systemImage: String? = nil
+    var tint: Color? = nil
+    var isDisabled: Bool = false
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 5) {
+                if let systemImage {
+                    Image(systemName: systemImage)
+                        .font(.subheadline.weight(.semibold))
+                }
+                if !isIconOnly {
+                    Text(title)
+                        .font(.subheadline.weight(.semibold))
+                }
+            }
+            .foregroundStyle(.white.opacity(isDisabled ? 0.38 : 0.96))
+            .padding(.horizontal, isIconOnly ? 11 : 16)
+            .padding(.vertical, 8)
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .disabled(isDisabled)
+        .liquidGlassCapsuleSurface(interactive: !isDisabled, tint: tint)
+    }
+}
+
+extension View {
+    @ViewBuilder
+    func liquidGlassSheet(detents: Set<PresentationDetent>) -> some View {
+        if #available(iOS 26.0, *) {
+            self
+                .presentationDetents(detents)
+                .presentationDragIndicator(.visible)
+                .preferredColorScheme(.dark)
+        } else {
+            self
+                .background(Color.black.opacity(0.14))
+                .presentationDetents(detents)
+                .presentationCornerRadius(28)
+                .presentationDragIndicator(.visible)
+                .presentationBackground(.ultraThinMaterial)
+                .preferredColorScheme(.dark)
+        }
+    }
+
+    @ViewBuilder
+    func liquidGlassCapsuleSurface(interactive: Bool = true, tint: Color? = nil) -> some View {
+        if #available(iOS 26.0, *) {
+            let base = tint.map { Glass.regular.tint($0) } ?? Glass.regular
+            self.glassEffect(interactive ? base.interactive() : base, in: .capsule)
+        } else {
+            self
+                .background(
+                    (tint ?? Color.white.opacity(0.14)),
+                    in: Capsule()
+                )
+                .overlay(Capsule().stroke(Color.white.opacity(0.20), lineWidth: 0.7))
+        }
+    }
+
+    @ViewBuilder
+    func liquidGlassTile(cornerRadius: CGFloat = 18, active: Bool = false) -> some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        if #available(iOS 26.0, *) {
+            let glass = active
+                ? Glass.regular.tint(Color.white.opacity(0.24)).interactive()
+                : Glass.regular.interactive()
+            self.glassEffect(glass, in: shape)
+        } else {
+            self
+                .background(
+                    active ? Color.white.opacity(0.22) : Color.white.opacity(0.10),
+                    in: shape
+                )
+                .overlay(shape.stroke(Color.white.opacity(active ? 0.32 : 0.16), lineWidth: 0.8))
+        }
+    }
+}
+
+// MARK: - Simplified Native Liquid Glass Mac Picker Sheet
 
 private struct MacPickerSheetView: View {
     @ObservedObject var viewModel: RemoteViewModel
     @Environment(\.dismiss) private var dismiss
+    @State private var manualHostInput: String = ""
+    @FocusState private var isHostFieldFocused: Bool
+
+    private var trimmedInput: String {
+        manualHostInput.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
 
     var body: some View {
-        VStack(spacing: 12) {
-            HStack {
-                Button("Reconectar") {
-                    viewModel.reconnect()
+        VStack(spacing: 16) {
+            // Clean Header
+            HStack(alignment: .center) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Conexión")
+                        .font(.title2.weight(.bold))
+                        .foregroundStyle(.white)
+                    HStack(spacing: 6) {
+                        Circle()
+                            .fill(statusColor)
+                            .frame(width: 8, height: 8)
+                        Text(statusSummary)
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(.white.opacity(0.68))
+                            .lineLimit(1)
+                    }
                 }
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(.white.opacity(0.85))
 
                 Spacer()
 
-                Text("Conexión")
-                    .font(.headline.weight(.semibold))
-                    .foregroundStyle(.white)
+                LiquidGlassContainerView(spacing: 8) {
+                    HStack(spacing: 8) {
+                        LiquidGlassPillButton(title: "", isIconOnly: true, systemImage: "arrow.clockwise") {
+                            viewModel.reconnect()
+                        }
+                        .accessibilityLabel("Reconectar")
 
-                Spacer()
-
-                Button("Listo") {
-                    dismiss()
+                        LiquidGlassPillButton(title: "Listo") {
+                            dismiss()
+                        }
+                    }
                 }
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.white)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 6)
-                .background(Color.white.opacity(0.14), in: Capsule())
-                .overlay(Capsule().stroke(Color.white.opacity(0.18), lineWidth: 0.7))
             }
             .padding(.horizontal, 20)
             .padding(.top, 22)
 
-            List {
-                HStack(spacing: 10) {
-                    Circle()
-                        .fill(statusColor)
-                        .frame(width: 9, height: 9)
-                    Text(statusSummary)
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(.white.opacity(0.75))
-                }
-                .listRowBackground(Color.clear)
-                .listRowSeparatorTint(Color.white.opacity(0.12))
+            ScrollView(.vertical, showsIndicators: false) {
+                VStack(spacing: 14) {
+                    // Direct IP / .local capsule bar
+                    LiquidGlassContainerView(spacing: 8) {
+                        HStack(spacing: 8) {
+                            HStack(spacing: 8) {
+                                Image(systemName: "network")
+                                    .font(.subheadline)
+                                    .foregroundStyle(.white.opacity(0.65))
 
-                if viewModel.discoveredMacs.isEmpty {
-                    ContentUnavailableView(
-                        "Buscando Macs en la red",
-                        systemImage: "bonjour",
-                        description: Text("Asegúrate de que metoo esté abierto en tu Mac en la misma red Wi-Fi.")
-                    )
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-                } else {
-                    ForEach(viewModel.discoveredMacs) { mac in
-                        Button {
-                            viewModel.selectMac(mac)
-                            dismiss()
-                        } label: {
-                            HStack {
-                                Label(mac.name, systemImage: "desktopcomputer")
-                                    .foregroundStyle(.white)
-                                Spacer()
-                                if viewModel.selectedMacID == mac.id {
-                                    Image(systemName: "checkmark.circle.fill")
-                                        .foregroundStyle(.white)
+                                TextField(
+                                    "",
+                                    text: $manualHostInput,
+                                    prompt: Text("IP o tu-mac.local")
+                                        .foregroundStyle(.white.opacity(0.42))
+                                )
+                                .font(.subheadline.monospaced())
+                                .foregroundStyle(.white)
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
+                                .keyboardType(.URL)
+                                .submitLabel(.go)
+                                .focused($isHostFieldFocused)
+                                .onSubmit {
+                                    connectManualFromField()
+                                }
+
+                                if !manualHostInput.isEmpty {
+                                    Button {
+                                        manualHostInput = ""
+                                    } label: {
+                                        Image(systemName: "xmark.circle.fill")
+                                            .font(.subheadline)
+                                            .foregroundStyle(.white.opacity(0.5))
+                                    }
+                                    .buttonStyle(.plain)
                                 }
                             }
-                            .contentShape(Rectangle())
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 10)
+                            .liquidGlassCapsuleSurface(interactive: true)
+
+                            LiquidGlassPillButton(
+                                title: "Conectar",
+                                tint: trimmedInput.isEmpty ? nil : Color.white.opacity(0.18),
+                                isDisabled: trimmedInput.isEmpty
+                            ) {
+                                connectManualFromField()
+                            }
                         }
-                        .listRowBackground(viewModel.selectedMacID == mac.id ? Color.white.opacity(0.10) : Color.clear)
-                        .listRowSeparatorTint(Color.white.opacity(0.12))
+                    }
+
+                    // Saved direct Mac card (if any)
+                    if !viewModel.savedManualHost.isEmpty {
+                        let isSelected = viewModel.selectedMacID == "manual:\(viewModel.savedManualHost)"
+                        HStack(spacing: 12) {
+                            Button {
+                                viewModel.connectManual(host: viewModel.savedManualHost)
+                                dismiss()
+                            } label: {
+                                HStack(spacing: 12) {
+                                    Image(systemName: "desktopcomputer")
+                                        .font(.system(size: 16, weight: .semibold))
+                                        .foregroundStyle(.white.opacity(0.9))
+                                        .frame(width: 24)
+
+                                    VStack(alignment: .leading, spacing: 1) {
+                                        Text(viewModel.savedManualHost)
+                                            .font(.subheadline.monospaced().weight(.semibold))
+                                            .foregroundStyle(.white)
+                                            .lineLimit(1)
+                                        Text("Guardada")
+                                            .font(.caption2)
+                                            .foregroundStyle(.white.opacity(0.55))
+                                    }
+
+                                    Spacer()
+
+                                    if isSelected {
+                                        Image(systemName: "checkmark.circle.fill")
+                                            .foregroundStyle(.green)
+                                    }
+                                }
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+
+                            Button {
+                                viewModel.clearManualHost()
+                                manualHostInput = ""
+                            } label: {
+                                Image(systemName: "xmark")
+                                    .font(.caption.weight(.bold))
+                                    .foregroundStyle(.white.opacity(0.55))
+                                    .frame(width: 26, height: 26)
+                                    .background(Color.white.opacity(0.10), in: Circle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Olvidar dirección")
+                        }
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 11)
+                        .background(
+                            Color.white.opacity(isSelected ? 0.14 : 0.08),
+                            in: RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                .stroke(Color.white.opacity(0.14), lineWidth: 0.6)
+                        )
+                    }
+
+                    // Automatic Bonjour discovered Macs
+                    if !viewModel.discoveredMacs.isEmpty {
+                        VStack(spacing: 8) {
+                            ForEach(viewModel.discoveredMacs) { mac in
+                                let isSelected = viewModel.selectedMacID == mac.id
+                                Button {
+                                    viewModel.selectMac(mac)
+                                    dismiss()
+                                } label: {
+                                    HStack(spacing: 12) {
+                                        Image(systemName: "macbook")
+                                            .font(.system(size: 16, weight: .semibold))
+                                            .foregroundStyle(.white.opacity(0.9))
+                                            .frame(width: 24)
+
+                                        Text(mac.name)
+                                            .font(.subheadline.weight(.semibold))
+                                            .foregroundStyle(.white)
+                                            .lineLimit(1)
+
+                                        Spacer()
+
+                                        if isSelected {
+                                            Image(systemName: "checkmark.circle.fill")
+                                                .foregroundStyle(.green)
+                                        }
+                                    }
+                                    .padding(.horizontal, 14)
+                                    .padding(.vertical, 13)
+                                    .background(
+                                        Color.white.opacity(isSelected ? 0.14 : 0.08),
+                                        in: RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                    )
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                            .stroke(Color.white.opacity(0.14), lineWidth: 0.6)
+                                    )
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    } else if viewModel.savedManualHost.isEmpty {
+                        HStack(spacing: 8) {
+                            ProgressView()
+                                .scaleEffect(0.8)
+                                .tint(.white.opacity(0.6))
+                            Text("Buscando Macs en tu Wi-Fi…")
+                                .font(.caption)
+                                .foregroundStyle(.white.opacity(0.55))
+                        }
+                        .padding(.top, 6)
                     }
                 }
+                .padding(.horizontal, 18)
+                .padding(.bottom, 20)
             }
-            .listStyle(.plain)
-            .scrollContentBackground(.hidden)
         }
-        .background(Color.black.opacity(0.14))
-        .presentationDetents([.medium])
-        .presentationCornerRadius(28)
-        .presentationDragIndicator(.visible)
-        .presentationBackground(.ultraThinMaterial)
+        .onAppear {
+            if manualHostInput.isEmpty && !viewModel.savedManualHost.isEmpty {
+                manualHostInput = viewModel.savedManualHost
+            }
+        }
+        .liquidGlassSheet(detents: [.fraction(0.46), .medium])
+    }
+
+    private func connectManualFromField() {
+        guard !trimmedInput.isEmpty else { return }
+        isHostFieldFocused = false
+        viewModel.connectManual(host: trimmedInput)
+        dismiss()
     }
 
     private var statusColor: Color {
@@ -632,11 +905,11 @@ private struct MacPickerSheetView: View {
 
     private var statusSummary: String {
         switch viewModel.connectionStatus {
-        case .connected(let name): return "Conectado a \(name)"
-        case .connecting(let name): return "Conectando a \(name)…"
-        case .searching: return "Buscando tu Mac en Wi-Fi…"
-        case .paused: return "Conexión en pausa"
-        case .disconnected: return "Desconectado — toca Reconectar"
+        case .connected(let name): return String(localized: "Conectado · \(name)")
+        case .connecting(let name): return String(localized: "Conectando a \(name)…")
+        case .searching: return String(localized: "Buscando en Wi-Fi…")
+        case .paused: return String(localized: "En pausa")
+        case .disconnected: return String(localized: "Sin conexión")
         }
     }
 }
