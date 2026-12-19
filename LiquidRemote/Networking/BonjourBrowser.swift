@@ -41,6 +41,17 @@ struct ResolvedEndpoint: Equatable {
         components.queryItems = [URLQueryItem(name: "id", value: trackID)]
         return components.url
     }
+
+    func playlistThumbnailURL(for playlistID: String) -> URL? {
+        let formattedHost = host.contains(":") && !host.hasPrefix("[") ? "[\(host)]" : host
+        var components = URLComponents()
+        components.scheme = "http"
+        components.host = formattedHost
+        components.port = Int(artworkPort)
+        components.path = "/artwork/playlist.jpg"
+        components.queryItems = [URLQueryItem(name: "id", value: playlistID)]
+        return components.url
+    }
 }
 
 final class BonjourBrowser: ObservableObject {

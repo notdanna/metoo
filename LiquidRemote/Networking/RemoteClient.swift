@@ -18,20 +18,24 @@ final class RemoteClient: NSObject, ObservableObject, URLSessionWebSocketDelegat
 
     private var webSocketTask: URLSessionWebSocketTask?
     private lazy var urlSession: URLSession = {
-        let config = URLSessionConfiguration.default
+        let config = URLSessionConfiguration.ephemeral
         config.waitsForConnectivity = false
+        config.timeoutIntervalForRequest = 6
         return URLSession(configuration: config, delegate: self, delegateQueue: .main)
     }()
 
     private var currentEndpoint: ResolvedEndpoint?
     private var isPausedForBackground = false
     private var reconnectWorkItem: DispatchWorkItem?
+    private var backgroundPauseWorkItem: DispatchWorkItem?
     private var reconnectAttempt = 0
 
     private let encoder = JSONEncoder()
     private let decoder = JSONDecoder()
 
     func connect(to endpoint: ResolvedEndpoint) {
+        backgroundPauseWorkItem?.cancel()
+        backgroundPauseWorkItem = nil
         reconnectWorkItem?.cancel()
         currentEndpoint = endpoint
         isPausedForBackground = false
@@ -39,26 +43,58 @@ final class RemoteClient: NSObject, ObservableObject, URLSessionWebSocketDelegat
         openSocket(for: endpoint)
     }
 
-    func pauseForBackground() {
-        isPausedForBackground = true
-        reconnectWorkItem?.cancel()
-        webSocketTask?.cancel(with: .goingAway, reason: nil)
-        webSocketTask = nil
-        status = .paused
+    func pauseForBackground(graceDelay: TimeInterval = 15.0) {
+        backgroundPauseWorkItem?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.isPausedForBackground = true
+            self.reconnectWorkItem?.cancel()
+            self.webSocketTask?.cancel(with: .goingAway, reason: nil)
+            self.webSocketTask = nil
+            self.status = .paused
+        }
+        backgroundPauseWorkItem = work
+        if graceDelay <= 0 {
+            work.perform()
+        } else {
+            DispatchQueue.main.asyncAfter(deadline: .now() + graceDelay, execute: work)
+        }
     }
 
     func resumeFromBackground() {
-        guard isPausedForBackground else { return }
-        isPausedForBackground = false
-        if let endpoint = currentEndpoint {
+        backgroundPauseWorkItem?.cancel()
+        backgroundPauseWorkItem = nil
+
+        if isPausedForBackground {
+            isPausedForBackground = false
+            if let endpoint = currentEndpoint {
+                reconnectAttempt = 0
+                openSocket(for: endpoint)
+            } else {
+                status = .searching
+            }
+            return
+        }
+
+        // Socket stayed warm during short backgrounding; verify it's alive with a lightweight ping
+        if let task = webSocketTask, case .connected = status {
+            task.sendPing { [weak self] error in
+                guard error != nil else { return }
+                DispatchQueue.main.async {
+                    guard let self, let endpoint = self.currentEndpoint else { return }
+                    self.reconnectAttempt = 0
+                    self.openSocket(for: endpoint)
+                }
+            }
+        } else if let endpoint = currentEndpoint, webSocketTask == nil {
             reconnectAttempt = 0
             openSocket(for: endpoint)
-        } else {
-            status = .searching
         }
     }
 
     func disconnect() {
+        backgroundPauseWorkItem?.cancel()
+        backgroundPauseWorkItem = nil
         reconnectWorkItem?.cancel()
         currentEndpoint = nil
         webSocketTask?.cancel(with: .normalClosure, reason: nil)
@@ -140,13 +176,14 @@ final class RemoteClient: NSObject, ObservableObject, URLSessionWebSocketDelegat
 
         reconnectAttempt += 1
         if reconnectAttempt > 4 {
-            status = .searching
+            status = .disconnected
             onConnectionDropped?()
             return
         }
 
         status = .connecting(endpoint.macName)
-        let delay = min(4.0, pow(1.5, Double(reconnectAttempt - 1)))
+        let delays: [TimeInterval] = [0.35, 0.8, 1.6, 3.0]
+        let delay = delays[min(max(0, reconnectAttempt - 1), delays.count - 1)]
         let item = DispatchWorkItem { [weak self] in
             guard let self, !self.isPausedForBackground else { return }
             self.openSocket(for: endpoint)

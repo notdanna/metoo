@@ -16,8 +16,8 @@ final class RemoteViewModel: ObservableObject {
     // Playback & Track State
     @Published private(set) var playbackState: PlaybackState = .stopped
     @Published private(set) var trackID: String?
-    @Published private(set) var trackName: String = "Sin reproducción"
-    @Published private(set) var artistName: String = "Conecta con tu Mac"
+    @Published private(set) var trackName: String = String(localized: "Sin reproducción")
+    @Published private(set) var artistName: String = String(localized: "Conecta con tu Mac")
     @Published private(set) var albumName: String = ""
     @Published private(set) var duration: Double = 0
     @Published private(set) var basePosition: Double = 0
@@ -49,6 +49,11 @@ final class RemoteViewModel: ObservableObject {
     @Published private(set) var connectionStatus: ConnectionStatus = .searching
     @Published private(set) var discoveredMacs: [DiscoveredMac] = []
     @Published private(set) var selectedMacID: String?
+    @Published private(set) var savedManualHost: String = ""
+
+    private static let manualHostDefaultsKey = "metoo.manualHost"
+    private static let cachedStateDefaultsKey = "metoo.cachedPlayerState"
+    private static let cachedPlaylistsDefaultsKey = "metoo.cachedPlaylists"
 
     // UI Sheets & Feedback
     @Published var showDevicePicker = false
@@ -73,7 +78,7 @@ final class RemoteViewModel: ObservableObject {
 
     var qualityBadgeText: String? {
         if isStreamingToPhone {
-            return "Este iPhone"
+            return String(localized: "Este iPhone")
         }
         if let bitRate = trackBitRate, bitRate >= 700 {
             if let sr = trackSampleRate, sr > 48_000 {
@@ -92,12 +97,18 @@ final class RemoteViewModel: ObservableObject {
 
     // In-memory LRU artwork cache keyed by track signature
     private let artworkMemoryCache = NSCache<NSString, UIImage>()
+    private let playlistThumbMemoryCache = NSCache<NSString, UIImage>()
+    private var missingPlaylistThumbIDs = Set<String>()
+    private var inFlightPlaylistThumbIDs = Set<String>()
+    @Published private(set) var playlistThumbnails: [String: UIImage] = [:]
     private var displayedArtworkKey: String?
     private var artworkTask: Task<Void, Never>?
 
     // Search debounce task
     private var librarySearchTask: Task<Void, Never>?
+    private var latestSearchQuery: String = ""
     private var toastClearTask: Task<Void, Never>?
+    private var hasPreloadedPlaylistsThisSession = false
 
     // Optimistic state guards so stale in-flight packets never flicker controls
     private var optimisticPlaybackUntil: Date = .distantPast
@@ -112,8 +123,14 @@ final class RemoteViewModel: ObservableObject {
 
     init() {
         artworkMemoryCache.countLimit = 40
+        playlistThumbMemoryCache.countLimit = 80
+        savedManualHost = UserDefaults.standard.string(forKey: Self.manualHostDefaultsKey) ?? ""
+        restoreCachedSessionState()
         setupBindings()
         browser.start()
+        if !savedManualHost.isEmpty {
+            connectManual(host: savedManualHost, announce: false)
+        }
     }
 
     // MARK: - Lifecycle
@@ -122,11 +139,15 @@ final class RemoteViewModel: ObservableObject {
         switch phase {
         case .active:
             browser.start()
-            client.resumeFromBackground()
+            if resolvedEndpoint == nil, !savedManualHost.isEmpty {
+                connectManual(host: savedManualHost, announce: false)
+            } else {
+                client.resumeFromBackground()
+            }
         case .background:
-            // Only keep connection alive in background while actively streaming audio to this iPhone
+            // Keep socket warm for 15s on quick app switches; keep indefinitely if streaming audio to iPhone
             if !isStreamingToPhone && !isConnectingPhoneAudio {
-                client.pauseForBackground()
+                client.pauseForBackground(graceDelay: 15.0)
                 browser.stop()
             }
         case .inactive:
@@ -158,13 +179,87 @@ final class RemoteViewModel: ObservableObject {
         }
     }
 
+    func connectManual(host rawInput: String, announce: Bool = true) {
+        guard let parsed = Self.parseManualHost(rawInput) else { return }
+        let savedString = parsed.wsPort == LiquidServiceConstants.defaultWebSocketPort
+            ? parsed.host
+            : "\(parsed.host):\(parsed.wsPort)"
+
+        savedManualHost = savedString
+        UserDefaults.standard.set(savedString, forKey: Self.manualHostDefaultsKey)
+        selectedMacID = "manual:\(savedString)"
+
+        let endpoint = ResolvedEndpoint(
+            macName: parsed.host,
+            host: parsed.host,
+            webSocketPort: parsed.wsPort,
+            artworkPort: LiquidServiceConstants.defaultArtworkPort
+        )
+        resolvedEndpoint = endpoint
+        client.connect(to: endpoint)
+
+        if announce {
+            hapticPulse += 1
+            showToast(String(localized: "Conectando a \(parsed.host)…"))
+        }
+    }
+
+    func clearManualHost() {
+        savedManualHost = ""
+        UserDefaults.standard.removeObject(forKey: Self.manualHostDefaultsKey)
+        if let selectedMacID, selectedMacID.hasPrefix("manual:") {
+            self.selectedMacID = nil
+            resolvedEndpoint = nil
+            client.disconnect()
+            if let first = discoveredMacs.first {
+                selectMac(first)
+            } else {
+                browser.stop()
+                browser.start()
+            }
+        }
+    }
+
     func reconnect() {
-        if let mac = discoveredMacs.first(where: { $0.id == selectedMacID }) ?? discoveredMacs.first {
+        if let selectedMacID, selectedMacID.hasPrefix("manual:"), !savedManualHost.isEmpty {
+            connectManual(host: savedManualHost, announce: false)
+        } else if let mac = discoveredMacs.first(where: { $0.id == selectedMacID }) ?? discoveredMacs.first {
             selectMac(mac)
+        } else if !savedManualHost.isEmpty {
+            connectManual(host: savedManualHost, announce: false)
         } else {
             browser.stop()
             browser.start()
         }
+    }
+
+    private static func parseManualHost(_ input: String) -> (host: String, wsPort: UInt16)? {
+        var cleaned = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleaned.isEmpty else { return nil }
+
+        for scheme in ["ws://", "wss://", "http://", "https://"] {
+            if cleaned.lowercased().hasPrefix(scheme) {
+                cleaned = String(cleaned.dropFirst(scheme.count))
+                break
+            }
+        }
+        if let slashIdx = cleaned.firstIndex(of: "/") {
+            cleaned = String(cleaned[..<slashIdx])
+        }
+        cleaned = cleaned.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleaned.isEmpty else { return nil }
+
+        // Support optional host:port (ignoring raw IPv6 literals with multiple colons)
+        let colonCount = cleaned.filter { $0 == ":" }.count
+        if colonCount == 1, let colonIdx = cleaned.lastIndex(of: ":") {
+            let hostPart = String(cleaned[..<colonIdx])
+            let portPart = String(cleaned[cleaned.index(after: colonIdx)...])
+            if !hostPart.isEmpty, let port = UInt16(portPart) {
+                return (hostPart, port)
+            }
+        }
+
+        return (cleaned, LiquidServiceConstants.defaultWebSocketPort)
     }
 
     // MARK: - Optimistic Playback Commands
@@ -276,7 +371,91 @@ final class RemoteViewModel: ObservableObject {
     }
 
     func loadPlaylists() {
+        missingPlaylistThumbIDs.removeAll()
         client.send(.fetchPlaylists)
+    }
+
+    // MARK: - Cached Playlist Thumbnails (RAM + Disk + Fast HTTP 160px JPEG)
+
+    private static var playlistThumbCacheDir: URL? {
+        guard let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first else {
+            return nil
+        }
+        let dir = caches.appendingPathComponent("metoo_playlist_thumbs_v2", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir
+    }
+
+    private static func playlistThumbDiskURL(for playlistID: String) -> URL? {
+        let safeName = playlistID.replacingOccurrences(of: ":", with: "_")
+            .replacingOccurrences(of: "/", with: "_")
+        return playlistThumbCacheDir?.appendingPathComponent("\(safeName).jpg")
+    }
+
+    func cachedPlaylistThumbnail(for playlistID: String) -> UIImage? {
+        if let img = playlistThumbnails[playlistID] {
+            return img
+        }
+        if let img = playlistThumbMemoryCache.object(forKey: playlistID as NSString) {
+            return img
+        }
+        return nil
+    }
+
+    func loadPlaylistThumbnailIfNeeded(for playlistID: String) {
+        if playlistThumbnails[playlistID] != nil
+            || missingPlaylistThumbIDs.contains(playlistID)
+            || inFlightPlaylistThumbIDs.contains(playlistID) {
+            return
+        }
+
+        if let mem = playlistThumbMemoryCache.object(forKey: playlistID as NSString) {
+            playlistThumbnails[playlistID] = mem
+            return
+        }
+
+        inFlightPlaylistThumbIDs.insert(playlistID)
+        let url = resolvedEndpoint?.playlistThumbnailURL(for: playlistID)
+        let diskURL = Self.playlistThumbDiskURL(for: playlistID)
+
+        Task { [weak self] in
+            guard let self else { return }
+
+            // 1. Try local disk cache immediately
+            if let diskURL,
+               let data = try? Data(contentsOf: diskURL),
+               let diskImg = UIImage(data: data) {
+                self.playlistThumbMemoryCache.setObject(diskImg, forKey: playlistID as NSString)
+                self.playlistThumbnails[playlistID] = diskImg
+                self.inFlightPlaylistThumbIDs.remove(playlistID)
+                return
+            }
+
+            // 2. Fetch tiny 160px JPEG from Mac HTTP endpoint
+            guard let url else {
+                self.inFlightPlaylistThumbIDs.remove(playlistID)
+                return
+            }
+
+            var req = URLRequest(url: url, cachePolicy: .returnCacheDataElseLoad, timeoutInterval: 4.0)
+            req.setValue("close", forHTTPHeaderField: "Connection")
+
+            if let (data, response) = try? await URLSession.shared.data(for: req),
+               let http = response as? HTTPURLResponse,
+               (200...299).contains(http.statusCode),
+               let image = UIImage(data: data) {
+                self.playlistThumbMemoryCache.setObject(image, forKey: playlistID as NSString)
+                self.playlistThumbnails[playlistID] = image
+                if let diskURL {
+                    DispatchQueue.global(qos: .utility).async {
+                        try? data.write(to: diskURL, options: .atomic)
+                    }
+                }
+            } else {
+                self.missingPlaylistThumbIDs.insert(playlistID)
+            }
+            self.inFlightPlaylistThumbIDs.remove(playlistID)
+        }
     }
 
     func playPlaylist(_ playlist: PlaylistPayload) {
@@ -293,19 +472,19 @@ final class RemoteViewModel: ObservableObject {
     func enqueueNext(_ track: QueueTrackPayload) {
         hapticPulse += 1
         client.send(.enqueueNext(trackId: track.id))
-        showToast("Se reproducirá a continuación")
+        showToast(String(localized: "Se reproducirá a continuación"))
     }
 
     func enqueueLast(_ track: QueueTrackPayload) {
         hapticPulse += 1
         client.send(.enqueueLast(trackId: track.id))
-        showToast("Agregada al final de la cola")
+        showToast(String(localized: "Agregada al final de la cola"))
     }
 
     func clearQueue() {
         hapticPulse += 1
         client.send(.clearQueue)
-        showToast("Cola borrada")
+        showToast(String(localized: "Cola borrada"))
     }
 
     func showToast(_ message: String) {
@@ -322,11 +501,12 @@ final class RemoteViewModel: ObservableObject {
         }
     }
 
-    // MARK: - Debounced Library Search
+    // MARK: - Instant Library Search (RAM-indexed on Mac)
 
     func searchLibraryDebounced(query: String) {
         librarySearchTask?.cancel()
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        latestSearchQuery = trimmed
         guard !trimmed.isEmpty else {
             isSearchingLibrary = false
             librarySearchResults = []
@@ -334,7 +514,7 @@ final class RemoteViewModel: ObservableObject {
         }
         isSearchingLibrary = true
         librarySearchTask = Task { [weak self] in
-            try? await Task.sleep(nanoseconds: 220_000_000)
+            try? await Task.sleep(nanoseconds: 55_000_000)
             guard !Task.isCancelled, let self else { return }
             self.client.send(.searchLibrary(query: trimmed))
         }
@@ -348,9 +528,10 @@ final class RemoteViewModel: ObservableObject {
             .sink { [weak self] macs in
                 guard let self else { return }
                 self.discoveredMacs = macs
-                if self.selectedMacID == nil, let first = macs.first {
+                if self.selectedMacID == nil, self.savedManualHost.isEmpty, let first = macs.first {
                     self.selectMac(first)
                 } else if let selectedID = self.selectedMacID,
+                          !selectedID.hasPrefix("manual:"),
                           let refreshed = macs.first(where: { $0.id == selectedID }),
                           self.resolvedEndpoint == nil {
                     self.selectMac(refreshed)
@@ -361,15 +542,24 @@ final class RemoteViewModel: ObservableObject {
         client.$status
             .receive(on: DispatchQueue.main)
             .sink { [weak self] status in
-                self?.connectionStatus = status
+                guard let self else { return }
+                self.connectionStatus = status
+                if case .connected = status, !self.hasPreloadedPlaylistsThisSession {
+                    self.hasPreloadedPlaylistsThisSession = true
+                    self.loadPlaylists()
+                }
             }
             .store(in: &cancellables)
 
         client.onConnectionDropped = { [weak self] in
             guard let self else { return }
             self.resolvedEndpoint = nil
-            if let current = self.discoveredMacs.first(where: { $0.id == self.selectedMacID }) ?? self.discoveredMacs.first {
+            if let selectedID = self.selectedMacID, selectedID.hasPrefix("manual:") {
+                self.connectionStatus = .disconnected
+            } else if let current = self.discoveredMacs.first(where: { $0.id == self.selectedMacID }) ?? self.discoveredMacs.first {
                 self.selectMac(current)
+            } else if !self.savedManualHost.isEmpty {
+                self.connectionStatus = .disconnected
             }
         }
 
@@ -418,8 +608,14 @@ final class RemoteViewModel: ObservableObject {
                 applyPlayerState(data)
             }
         case "playlists_response":
-            playlists = envelope.playlists ?? []
+            let incoming = envelope.playlists ?? []
+            playlists = incoming
+            persistPlaylistsCache(incoming)
         case "search_response":
+            if let q = envelope.searchQuery,
+               q.trimmingCharacters(in: .whitespacesAndNewlines) != latestSearchQuery {
+                return
+            }
             isSearchingLibrary = false
             librarySearchResults = envelope.searchResults ?? []
         default:
@@ -489,8 +685,8 @@ final class RemoteViewModel: ObservableObject {
             }
         } else {
             trackID = nil
-            trackName = "Sin reproducción"
-            artistName = "Elige una canción o playlist"
+            trackName = String(localized: "Sin reproducción")
+            artistName = String(localized: "Elige una canción o playlist")
             albumName = ""
             isFavorited = false
             trackSampleRate = nil
@@ -499,7 +695,82 @@ final class RemoteViewModel: ObservableObject {
             displayedArtworkKey = nil
         }
 
+        persistPlayerStateCache(state)
         syncNowPlayingCenter()
+    }
+
+    // MARK: - Instant Launch Disk Cache
+
+    private static var lastArtworkDiskURL: URL? {
+        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("metoo_last_artwork.jpg")
+    }
+
+    private func restoreCachedSessionState() {
+        if let playlistsData = UserDefaults.standard.data(forKey: Self.cachedPlaylistsDefaultsKey),
+           let decodedPlaylists = try? JSONDecoder().decode([PlaylistPayload].self, from: playlistsData) {
+            playlists = decodedPlaylists
+        }
+
+        guard let data = UserDefaults.standard.data(forKey: Self.cachedStateDefaultsKey),
+              let state = try? JSONDecoder().decode(PlayerStateData.self, from: data),
+              let track = state.track else {
+            return
+        }
+
+        trackID = track.id
+        trackName = track.name
+        artistName = track.artist
+        albumName = track.album
+        duration = state.duration
+        basePosition = state.position
+        baseTimestamp = state.timestamp
+        playbackState = .paused // Show paused until live WebSocket confirms current state
+        volume = Double(state.volume)
+        isFavorited = track.favorited ?? false
+        trackSampleRate = track.sampleRate
+        trackBitRate = track.bitRate
+        shuffleEnabled = state.shuffleEnabled ?? false
+        repeatMode = state.repeatMode ?? .off
+        activeDeviceName = state.currentDevice
+        airPlayDevices = state.airPlayDevices
+        currentPlaylistName = state.currentPlaylistName
+        queueTracks = state.queue ?? []
+
+        if let artURL = Self.lastArtworkDiskURL,
+           let artData = try? Data(contentsOf: artURL),
+           let image = UIImage(data: artData) {
+            let key = artworkKey(for: track)
+            artworkMemoryCache.setObject(image, forKey: key as NSString)
+            displayedArtworkKey = key
+            currentArtwork = image
+            Task { [weak self] in
+                let colors = await Self.extractAmbientColors(from: image)
+                self?.primaryGlowColor = colors.primary
+                self?.secondaryGlowColor = colors.secondary
+            }
+        }
+    }
+
+    private func persistPlayerStateCache(_ state: PlayerStateData) {
+        if let encoded = try? JSONEncoder().encode(state) {
+            UserDefaults.standard.set(encoded, forKey: Self.cachedStateDefaultsKey)
+        }
+    }
+
+    private func persistPlaylistsCache(_ list: [PlaylistPayload]) {
+        if let encoded = try? JSONEncoder().encode(list) {
+            UserDefaults.standard.set(encoded, forKey: Self.cachedPlaylistsDefaultsKey)
+        }
+    }
+
+    private func persistArtworkToDisk(_ image: UIImage) {
+        guard let url = Self.lastArtworkDiskURL else { return }
+        DispatchQueue.global(qos: .utility).async {
+            if let jpeg = image.jpegData(compressionQuality: 0.78) {
+                try? jpeg.write(to: url, options: .atomic)
+            }
+        }
     }
 
     private func syncNowPlayingCenter() {
@@ -617,6 +888,7 @@ final class RemoteViewModel: ObservableObject {
                 self.primaryGlowColor = colors.primary
                 self.secondaryGlowColor = colors.secondary
             }
+            self.persistArtworkToDisk(image)
             self.syncNowPlayingCenter()
         }
     }
