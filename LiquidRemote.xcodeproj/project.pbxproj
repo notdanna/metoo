@@ -33,6 +33,10 @@
 		6B0A50AEAD27C2EACB569DF5 /* LiquidProtocol in Frameworks */ = {isa = PBXBuildFile; productRef = A6E44AA6BF0D3296A4CB1111 /* LiquidProtocol */; };
 		30E1D236E36987CA0953F1B4 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A44D7DF52831CE6DFBC0E207 /* Assets.xcassets */; };
 		8A10639DDCD56C6E3587A16D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = D9E7723433C9D652F01D8021 /* Assets.xcassets */; };
+		A11111111111111111111001 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = A11111111111111111112001 /* Localizable.xcstrings */; };
+		A11111111111111111111002 /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = A11111111111111111112002 /* InfoPlist.xcstrings */; };
+		B22222222222222222221001 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = B22222222222222222222001 /* Localizable.xcstrings */; };
+		B22222222222222222221002 /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = B22222222222222222222002 /* InfoPlist.xcstrings */; };
 /* End PBXBuildFile section */
 /* Begin PBXFileReference section */
 		B40AB09DB06B01561C332AA2 /* MusicBridgeCore.app */ = {isa = PBXFileReference; explicitFileType = "wrapper.application"; includeInIndex = 0; path = "MusicBridgeCore.app"; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -67,6 +71,10 @@
 		62E45B91CB35581631FC0286 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = "Info.plist"; path = "LiquidRemote/Info.plist"; sourceTree = "<group>"; };
 		70FFCBF279E17ECF23310223 /* LiquidRemote.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; name = "LiquidRemote.entitlements"; path = "LiquidRemote/LiquidRemote.entitlements"; sourceTree = "<group>"; };
 		D9E7723433C9D652F01D8021 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = "Assets.xcassets"; path = "LiquidRemote/Assets.xcassets"; sourceTree = "<group>"; };
+		A11111111111111111112001 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; name = "Localizable.xcstrings"; path = "MusicBridgeCore/Localizable.xcstrings"; sourceTree = "<group>"; };
+		A11111111111111111112002 /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; name = "InfoPlist.xcstrings"; path = "MusicBridgeCore/InfoPlist.xcstrings"; sourceTree = "<group>"; };
+		B22222222222222222222001 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; name = "Localizable.xcstrings"; path = "LiquidRemote/Localizable.xcstrings"; sourceTree = "<group>"; };
+		B22222222222222222222002 /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; name = "InfoPlist.xcstrings"; path = "LiquidRemote/InfoPlist.xcstrings"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 /* Begin PBXFrameworksBuildPhase section */
 		FC204E643A3AD8F0CB26835A /* Frameworks */ = {
@@ -118,6 +126,8 @@
 				CA1A6D276FFC2CC64E4127C5,
 				32636C3BE613557E2E0BEF9D,
 				A44D7DF52831CE6DFBC0E207,
+				A11111111111111111112001,
+				A11111111111111111112002,
 				7A6062AB7F14E4758E727053,
 				40649C248C35B680F251E6C6,
 			);
@@ -137,6 +147,8 @@
 				690FF6A682DB8620DEA84FF7,
 				21AFE28D0CAAE1BEDE055078,
 				D9E7723433C9D652F01D8021,
+				B22222222222222222222001,
+				B22222222222222222222002,
 				62E45B91CB35581631FC0286,
 				70FFCBF279E17ECF23310223,
 			);
@@ -213,7 +225,7 @@
 			};
 			buildConfigurationList = C5A8B79996CDCB687FCFCBE6;
 			compatibilityVersion = "Xcode 14.0";
-			developmentRegion = es;
+			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (en, es, Base);
 			mainGroup = 7DE2B08A3CD72166D999E5FE;
@@ -235,6 +247,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				30E1D236E36987CA0953F1B4 /* Assets.xcassets in Resources */,
+				A11111111111111111111001 /* Localizable.xcstrings in Resources */,
+				A11111111111111111111002 /* InfoPlist.xcstrings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -243,6 +257,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				8A10639DDCD56C6E3587A16D /* Assets.xcassets in Resources */,
+				B22222222222222222221001 /* Localizable.xcstrings in Resources */,
+				B22222222222222222221002 /* InfoPlist.xcstrings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

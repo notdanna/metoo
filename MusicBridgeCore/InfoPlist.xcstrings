@@ -1,0 +1,54 @@
+{
+  "sourceLanguage" : "es",
+  "strings" : {
+    "NSAppleEventsUsageDescription" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "metoo needs permission to communicate with Apple Music for playback control."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "metoo requiere permiso para comunicarse con Apple Music para el control multimedia."
+          }
+        }
+      }
+    },
+    "NSAudioCaptureUsageDescription" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "metoo needs system audio access to stream Apple Music audio to your iPhone."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "metoo necesita acceso al audio del sistema para transmitir la música de Apple Music hacia tu iPhone."
+          }
+        }
+      }
+    },
+    "NSLocalNetworkUsageDescription" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "metoo listens on your local network to automatically connect your iPhone."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "metoo escucha en la red local para conectar tu iPhone automáticamente."
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

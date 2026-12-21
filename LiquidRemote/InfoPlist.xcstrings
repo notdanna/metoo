@@ -1,0 +1,22 @@
+{
+  "sourceLanguage" : "es",
+  "strings" : {
+    "NSLocalNetworkUsageDescription" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "metoo automatically discovers your Mac on your local network."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "metoo busca tu Mac automáticamente en la red local."
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}
