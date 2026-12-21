@@ -10,38 +10,37 @@ struct SearchSheetView: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            VStack(spacing: 12) {
-                // Translucent Liquid Glass Header
-                HStack {
-                    Text("Biblioteca")
-                        .font(.headline.weight(.semibold))
-                        .foregroundStyle(.white)
+            VStack(spacing: 14) {
+                // Native iOS 26 Liquid Glass Header
+                HStack(alignment: .center) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Biblioteca")
+                            .font(.title2.weight(.bold))
+                            .foregroundStyle(.white)
+                        Text("Búsqueda rápida en tu Mac")
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(.white.opacity(0.62))
+                    }
 
                     Spacer()
 
-                    Button("Listo") {
+                    LiquidGlassPillButton(title: "Listo") {
                         dismiss()
                     }
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 6)
-                    .background(Color.white.opacity(0.14), in: Capsule())
-                    .overlay(Capsule().stroke(Color.white.opacity(0.18), lineWidth: 0.7))
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 22)
 
-                // Uniform Liquid Glass Search Bar
+                // Native Liquid Glass Capsule Search Bar (iOS 26 style)
                 HStack(spacing: 10) {
                     Image(systemName: "magnifyingglass")
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(.white.opacity(0.6))
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.white.opacity(0.68))
 
                     TextField(
                         "",
                         text: $query,
-                        prompt: Text("Buscar en tu biblioteca").foregroundStyle(.white.opacity(0.5))
+                        prompt: Text("Canciones, artistas o álbumes").foregroundStyle(.white.opacity(0.46))
                     )
                     .focused($isSearchFocused)
                     .textInputAutocapitalization(.never)
@@ -58,18 +57,14 @@ struct SearchSheetView: View {
                             viewModel.searchLibraryDebounced(query: "")
                         } label: {
                             Image(systemName: "xmark.circle.fill")
-                                .foregroundStyle(.white.opacity(0.55))
+                                .foregroundStyle(.white.opacity(0.58))
                         }
                         .buttonStyle(.plain)
                     }
                 }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 10)
-                .background(Color.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .stroke(Color.white.opacity(0.16), lineWidth: 0.8)
-                )
+                .padding(.horizontal, 16)
+                .padding(.vertical, 11)
+                .liquidGlassCapsuleSurface(interactive: true)
                 .padding(.horizontal, 20)
 
                 libraryResultsList
@@ -85,26 +80,21 @@ struct SearchSheetView: View {
                 .foregroundStyle(.white)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 10)
-                .background(.thinMaterial, in: Capsule())
-                .overlay(Capsule().stroke(Color.white.opacity(0.22), lineWidth: 0.8))
-                .shadow(color: .black.opacity(0.35), radius: 14, y: 6)
+                .liquidGlassCapsuleSurface(interactive: false)
+                .shadow(color: .black.opacity(0.28), radius: 14, y: 6)
                 .padding(.bottom, 18)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
-        .background(Color.black.opacity(0.14))
         .onChange(of: query) { _, newValue in
             viewModel.searchLibraryDebounced(query: newValue)
         }
         .onAppear {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
                 isSearchFocused = true
             }
         }
-        .presentationDetents([.large])
-        .presentationCornerRadius(28)
-        .presentationDragIndicator(.visible)
-        .presentationBackground(.ultraThinMaterial)
+        .liquidGlassSheet(detents: [.fraction(0.84), .large])
     }
 
     private var libraryResultsList: some View {
@@ -120,7 +110,7 @@ struct SearchSheetView: View {
             } else if viewModel.isSearchingLibrary && viewModel.librarySearchResults.isEmpty {
                 HStack {
                     Spacer()
-                    ProgressView("Buscando en tu Mac…")
+                    ProgressView("Buscando…")
                         .tint(.white)
                     Spacer()
                 }
@@ -152,11 +142,11 @@ struct SearchSheetView: View {
                                 .font(.caption.monospacedDigit())
                                 .foregroundStyle(.white.opacity(0.55))
                         }
-                        .padding(.vertical, 2)
+                        .padding(.vertical, 3)
                         .contentShape(Rectangle())
                     }
                     .listRowBackground(Color.clear)
-                    .listRowSeparatorTint(Color.white.opacity(0.12))
+                    .listRowSeparatorTint(Color.white.opacity(0.10))
                     .swipeActions(edge: .leading, allowsFullSwipe: true) {
                         Button {
                             viewModel.enqueueNext(track)

@@ -7,53 +7,149 @@ struct PlaylistsQueueSheetView: View {
     @State private var selectedTab = 0
 
     var body: some View {
-        VStack(spacing: 12) {
-            // Translucent Liquid Glass Header (No opaque NavigationStack background)
-            HStack {
-                Text(selectedTab == 0 ? (viewModel.currentPlaylistName ?? "Cola actual") : "Playlists")
-                    .font(.headline.weight(.semibold))
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
+        ZStack(alignment: .bottom) {
+            VStack(spacing: 12) {
+                // Spotify/iOS 26 inspired Liquid Glass Header
+                HStack(alignment: .center) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(selectedTab == 0 ? LocalizedStringKey("Cola") : LocalizedStringKey("Playlists"))
+                            .font(.title2.weight(.bold))
+                            .foregroundStyle(.white)
+                            .lineLimit(1)
 
-                Spacer()
+                        Text(headerSubtitle)
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(.white.opacity(0.65))
+                            .lineLimit(1)
+                    }
 
-                Button("Listo") {
-                    dismiss()
+                    Spacer()
+
+                    LiquidGlassPillButton(title: "Listo") {
+                        dismiss()
+                    }
                 }
-                .font(.subheadline.weight(.semibold))
+                .padding(.horizontal, 20)
+                .padding(.top, 22)
+
+                Picker("Vista", selection: $selectedTab) {
+                    Text("A continuación").tag(0)
+                    Text("Playlists").tag(1)
+                }
+                .pickerStyle(.segmented)
+                .padding(.horizontal, 20)
+
+                if selectedTab == 0 {
+                    queueList
+                    bottomGlassControls
+                        .padding(.horizontal, 16)
+                        .padding(.bottom, 10)
+                } else {
+                    playlistsList
+                }
+            }
+
+            if let toast = viewModel.toastMessage {
+                HStack(spacing: 8) {
+                    Image(systemName: "text.line.first.and.arrowtriangle.forward")
+                        .font(.footnote.weight(.semibold))
+                    Text(toast)
+                        .font(.footnote.weight(.semibold))
+                }
                 .foregroundStyle(.white)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 6)
-                .background(Color.white.opacity(0.14), in: Capsule())
-                .overlay(Capsule().stroke(Color.white.opacity(0.18), lineWidth: 0.7))
-            }
-            .padding(.horizontal, 20)
-            .padding(.top, 22)
-
-            Picker("Vista", selection: $selectedTab) {
-                Text("A continuación").tag(0)
-                Text("Playlists").tag(1)
-            }
-            .pickerStyle(.segmented)
-            .padding(.horizontal, 20)
-
-            if selectedTab == 0 {
-                queueList
-            } else {
-                playlistsList
+                .padding(.horizontal, 16)
+                .padding(.vertical, 10)
+                .liquidGlassCapsuleSurface(interactive: false)
+                .shadow(color: .black.opacity(0.28), radius: 14, y: 6)
+                .padding(.bottom, selectedTab == 0 ? 84 : 18)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
-        .background(Color.black.opacity(0.14))
-        .presentationDetents([.medium, .large])
-        .presentationCornerRadius(28)
-        .presentationDragIndicator(.visible)
-        .presentationBackground(.ultraThinMaterial)
+        .liquidGlassSheet(detents: [.fraction(0.74), .large])
         .onAppear {
             if viewModel.playlists.isEmpty {
                 viewModel.loadPlaylists()
             }
         }
     }
+
+    private var headerSubtitle: String {
+        if selectedTab == 0 {
+            if let playlistName = viewModel.currentPlaylistName, !playlistName.isEmpty {
+                return String(localized: "Reproduciendo · \(playlistName)")
+            }
+            return String(localized: "A continuación en tu Mac")
+        } else {
+            return viewModel.playlists.isEmpty
+                ? String(localized: "Tu biblioteca de Apple Music")
+                : String(localized: "\(viewModel.playlists.count) playlists")
+        }
+    }
+
+    // MARK: - Bottom Liquid Glass Quick Actions (Shuffle, Repeat, Clear)
+
+    private var bottomGlassControls: some View {
+        LiquidGlassContainerView(spacing: 10) {
+            HStack(spacing: 10) {
+                glassActionTile(
+                    title: "Aleatorio",
+                    systemImage: "shuffle",
+                    active: viewModel.shuffleEnabled
+                ) {
+                    viewModel.toggleShuffle()
+                }
+
+                glassActionTile(
+                    title: repeatLabel,
+                    systemImage: viewModel.repeatMode == .one ? "repeat.1" : "repeat",
+                    active: viewModel.repeatMode != .off
+                ) {
+                    viewModel.cycleRepeat()
+                }
+
+                glassActionTile(
+                    title: "Limpiar",
+                    systemImage: "trash",
+                    active: false
+                ) {
+                    viewModel.clearQueue()
+                }
+            }
+        }
+    }
+
+    private var repeatLabel: LocalizedStringKey {
+        switch viewModel.repeatMode {
+        case .off: return "Repetir"
+        case .all: return "Todo"
+        case .one: return "Una"
+        }
+    }
+
+    private func glassActionTile(
+        title: LocalizedStringKey,
+        systemImage: String,
+        active: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            VStack(spacing: 5) {
+                Image(systemName: systemImage)
+                    .font(.system(size: 17, weight: .semibold))
+                Text(title)
+                    .font(.caption2.weight(.semibold))
+                    .lineLimit(1)
+            }
+            .foregroundStyle(active ? .white : .white.opacity(0.84))
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 12)
+            .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .liquidGlassTile(cornerRadius: 18, active: active)
+    }
+
+    // MARK: - Queue List
 
     private var queueList: some View {
         List {
@@ -68,35 +164,41 @@ struct PlaylistsQueueSheetView: View {
             } else {
                 ForEach(viewModel.queueTracks) { track in
                     Button {
-                        viewModel.playTrack(track)
+                        if track.isCurrent {
+                            viewModel.togglePlayPause()
+                        } else {
+                            viewModel.playTrack(track)
+                        }
                     } label: {
                         HStack(spacing: 12) {
-                            Image(systemName: track.isCurrent ? "waveform" : "music.note")
-                                .foregroundStyle(track.isCurrent ? Color.white : Color.white.opacity(0.55))
-                                .frame(width: 22)
-
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(track.name)
-                                    .font(.body.weight(track.isCurrent ? .bold : .regular))
-                                    .foregroundStyle(.white)
+                                    .font(.body.weight(track.isCurrent ? .semibold : .medium))
+                                    .foregroundStyle(track.isCurrent ? Color(red: 1.0, green: 0.44, blue: 0.54) : .white)
                                     .lineLimit(1)
                                 Text(track.artist)
                                     .font(.caption)
-                                    .foregroundStyle(.white.opacity(0.62))
+                                    .foregroundStyle(.white.opacity(0.64))
                                     .lineLimit(1)
                             }
 
                             Spacer()
 
-                            Text(formatDuration(track.duration))
-                                .font(.caption.monospacedDigit())
-                                .foregroundStyle(.white.opacity(0.55))
+                            if track.isCurrent {
+                                Image(systemName: viewModel.isPlaying ? "pause.circle.fill" : "play.circle.fill")
+                                    .font(.title3)
+                                    .foregroundStyle(.white.opacity(0.92))
+                            } else {
+                                Text(formatDuration(track.duration))
+                                    .font(.caption.monospacedDigit())
+                                    .foregroundStyle(.white.opacity(0.55))
+                            }
                         }
-                        .padding(.vertical, 2)
+                        .padding(.vertical, 3)
                         .contentShape(Rectangle())
                     }
-                    .listRowBackground(track.isCurrent ? Color.white.opacity(0.10) : Color.clear)
-                    .listRowSeparatorTint(Color.white.opacity(0.12))
+                    .listRowBackground(track.isCurrent ? Color.white.opacity(0.09) : Color.clear)
+                    .listRowSeparatorTint(Color.white.opacity(0.10))
                     .swipeActions(edge: .leading, allowsFullSwipe: true) {
                         Button {
                             viewModel.enqueueNext(track)
@@ -136,6 +238,8 @@ struct PlaylistsQueueSheetView: View {
         .scrollContentBackground(.hidden)
     }
 
+    // MARK: - Playlists List
+
     private var playlistsList: some View {
         List {
             if viewModel.playlists.isEmpty {
@@ -152,26 +256,26 @@ struct PlaylistsQueueSheetView: View {
                         viewModel.playPlaylist(playlist)
                     } label: {
                         HStack(spacing: 12) {
-                            Image(systemName: "music.note.list")
-                                .foregroundStyle(.white.opacity(0.85))
+                            PlaylistThumbnailView(playlistID: playlist.id, viewModel: viewModel)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(playlist.name)
                                     .font(.body.weight(.medium))
                                     .foregroundStyle(.white)
+                                    .lineLimit(1)
                                 Text("\(playlist.trackCount) canciones")
                                     .font(.caption)
-                                    .foregroundStyle(.white.opacity(0.6))
+                                    .foregroundStyle(.white.opacity(0.62))
                             }
                             Spacer()
                             Image(systemName: "play.circle.fill")
                                 .font(.title3)
-                                .foregroundStyle(.white.opacity(0.65))
+                                .foregroundStyle(.white.opacity(0.75))
                         }
                         .padding(.vertical, 3)
                         .contentShape(Rectangle())
                     }
                     .listRowBackground(Color.clear)
-                    .listRowSeparatorTint(Color.white.opacity(0.12))
+                    .listRowSeparatorTint(Color.white.opacity(0.10))
                 }
             }
         }
@@ -185,5 +289,36 @@ struct PlaylistsQueueSheetView: View {
     private func formatDuration(_ seconds: Double) -> String {
         let total = max(0, Int(seconds.rounded()))
         return String(format: "%d:%02d", total / 60, total % 60)
+    }
+}
+
+private struct PlaylistThumbnailView: View {
+    let playlistID: String
+    @ObservedObject var viewModel: RemoteViewModel
+
+    var body: some View {
+        Group {
+            if let image = viewModel.cachedPlaylistThumbnail(for: playlistID) {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFill()
+            } else {
+                ZStack {
+                    Color.white.opacity(0.10)
+                    Image(systemName: "music.note.list")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.82))
+                }
+            }
+        }
+        .frame(width: 42, height: 42)
+        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .stroke(Color.white.opacity(0.14), lineWidth: 0.5)
+        )
+        .onAppear {
+            viewModel.loadPlaylistThumbnailIfNeeded(for: playlistID)
+        }
     }
 }
