@@ -1,0 +1,53 @@
+{
+  "name": "metoo",
+  "subtitle": "Native Liquid Glass remote for Apple Music on Mac",
+  "description": "Built because Apple refuses to update iTunes Remote. Control Apple Music on your Mac with a native iOS 26 Liquid Glass interface, instant RAM-cached library search, AirPlay volume controls, and live Mac-to-iPhone audio streaming.",
+  "iconURL": "https://raw.githubusercontent.com/notdanna/metoo/main/LiquidRemote/Assets.xcassets/AppIcon.appiconset/AppIcon-Light.png",
+  "website": "https://github.com/notdanna/metoo",
+  "tintColor": "#FA233B",
+  "featuredApps": [
+    "com.dam.metoo"
+  ],
+  "apps": [
+    {
+      "name": "metoo",
+      "bundleIdentifier": "com.dam.metoo",
+      "developerName": "notdanna",
+      "subtitle": "Liquid Glass Apple Music remote for Mac",
+      "localizedDescription": "Built because Apple refuses to update iTunes Remote.\n\nmetoo is a fast, native remote control for Apple Music on macOS featuring:\n• Native iOS 26 Liquid Glass UI with Light, Dark, and Tinted icons\n• Sub-10ms local WebSocket sync & zero-config Bonjour discovery\n• Saved direct IP / .local connection (works great inside LiveContainer)\n• Instant RAM-indexed library search, 2x2 playlist artwork mosaics, and Up Next queue management\n• Apple Music-style AirPlay picker with integrated volume slider pills\n• Live Mac-to-iPhone AAC audio streaming via Core Audio Process Tap\n• Full English & Spanish support following your device language\n\nRequires the free macOS companion app (metoo.app) available in GitHub Releases: https://github.com/notdanna/metoo/releases/latest",
+      "iconURL": "https://raw.githubusercontent.com/notdanna/metoo/main/LiquidRemote/Assets.xcassets/AppIcon.appiconset/AppIcon-Light.png",
+      "tintColor": "#FA233B",
+      "category": "entertainment",
+      "versions": [
+        {
+          "version": "1.0",
+          "buildVersion": "1",
+          "date": "2026-12-22",
+          "localizedDescription": "Initial public release:\n• Native iOS 26 Liquid Glass sheets (Queue, Search, AirPlay volume pills, Connection)\n• Adaptive Light, Dark & Tinted app icons\n• Live Mac-to-iPhone AAC audio streaming\n• RAM-cached library search & 2x2 playlist mosaic covers\n• Direct IP / .local fallback for LiveContainer\n• English & Spanish localization",
+          "downloadURL": "https://github.com/notdanna/metoo/releases/download/v1.0.0/metoo.ipa",
+          "size": 1180382,
+          "minOSVersion": "17.0"
+        }
+      ],
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {
+          "NSLocalNetworkUsageDescription": "metoo automatically discovers your Mac on your local network."
+        }
+      }
+    }
+  ],
+  "news": [
+    {
+      "title": "metoo 1.0 is here!",
+      "identifier": "metoo-v1-0-0-release",
+      "caption": "Native Liquid Glass remote for Apple Music on Mac — because Apple refuses to update iTunes Remote.",
+      "date": "2026-12-22",
+      "tintColor": "#FA233B",
+      "imageURL": "https://raw.githubusercontent.com/notdanna/metoo/main/LiquidRemote/Assets.xcassets/AppIcon.appiconset/AppIcon-Light.png",
+      "notify": true,
+      "appID": "com.dam.metoo",
+      "url": "https://github.com/notdanna/metoo/releases/tag/v1.0.0"
+    }
+  ]
+}

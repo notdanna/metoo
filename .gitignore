@@ -3,3 +3,6 @@
 .swiftpm/
 DerivedData/
 xcuserdata/
+*.ipa
+*.ipa.zip
+*-macOS.zip
