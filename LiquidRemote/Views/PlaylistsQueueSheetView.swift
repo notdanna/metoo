@@ -162,7 +162,9 @@ struct PlaylistsQueueSheetView: View {
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
             } else {
-                ForEach(viewModel.queueTracks) { track in
+                let tracks = viewModel.queueTracks
+                ForEach(Array(tracks.enumerated()), id: \.element.id) { index, track in
+                    let nextIsCurrent = (index + 1 < tracks.count) && tracks[index + 1].isCurrent
                     Button {
                         if track.isCurrent {
                             viewModel.togglePlayPause()
@@ -194,10 +196,19 @@ struct PlaylistsQueueSheetView: View {
                                     .foregroundStyle(.white.opacity(0.55))
                             }
                         }
-                        .padding(.vertical, 3)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 10)
+                        .background {
+                            if track.isCurrent {
+                                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                    .fill(Color.white.opacity(0.10))
+                            }
+                        }
                         .contentShape(Rectangle())
                     }
-                    .listRowBackground(track.isCurrent ? Color.white.opacity(0.09) : Color.clear)
+                    .listRowInsets(EdgeInsets(top: 2, leading: 12, bottom: 2, trailing: 12))
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator((track.isCurrent || nextIsCurrent) ? .hidden : .visible)
                     .listRowSeparatorTint(Color.white.opacity(0.10))
                     .swipeActions(edge: .leading, allowsFullSwipe: true) {
                         Button {

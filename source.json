@@ -21,11 +21,11 @@
       "versions": [
         {
           "version": "1.0",
-          "buildVersion": "1",
+          "buildVersion": "2",
           "date": "2026-12-22",
           "localizedDescription": "Initial public release:\n• Native iOS 26 Liquid Glass sheets (Queue, Search, AirPlay volume pills, Connection)\n• Adaptive Light, Dark & Tinted app icons\n• Live Mac-to-iPhone AAC audio streaming\n• RAM-cached library search & 2x2 playlist mosaic covers\n• Direct IP / .local fallback for LiveContainer\n• English & Spanish localization",
           "downloadURL": "https://github.com/notdanna/metoo/releases/download/v1.0.0/metoo.ipa",
-          "size": 1180382,
+          "size": 1188305,
           "minOSVersion": "17.0"
         }
       ],
