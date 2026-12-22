@@ -1,0 +1,229 @@
+name: Build & Release metoo
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version number (e.g. 1.0.2)'
+        required: true
+        type: string
+      notes:
+        description: 'Release notes for GitHub & SideStore (optional)'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build iOS + macOS & Publish Release
+    runs-on: macos-26
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: main
+
+      - name: Select newest Xcode
+        run: |
+          NEWEST_XCODE=$(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V | tail -n 1 || true)
+          if [ -n "$NEWEST_XCODE" ]; then
+            echo "Selecting $NEWEST_XCODE"
+            sudo xcode-select -s "$NEWEST_XCODE/Contents/Developer"
+          fi
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+
+      - name: Resolve version & build number
+        id: meta
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_NOTES: ${{ inputs.notes }}
+          REF_NAME: ${{ github.ref_name }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            RAW_VER="$INPUT_VERSION"
+          else
+            RAW_VER="$REF_NAME"
+          fi
+
+          APP_VERSION="${RAW_VER#v}"
+          TAG_NAME="v${APP_VERSION}"
+
+          NEXT_BUILD=$(python3 -c "
+          import json
+          with open('source.json') as f:
+              data = json.load(f)
+          builds = [int(v.get('buildVersion', 0)) for v in data['apps'][0].get('versions', []) if str(v.get('buildVersion', '')).isdigit()]
+          print(max(builds, default=0) + 1)
+          ")
+
+          RELEASE_DATE=$(date -u +%Y-%m-%d)
+
+          echo "app_version=$APP_VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag_name=$TAG_NAME" >> "$GITHUB_OUTPUT"
+          echo "build_number=$NEXT_BUILD" >> "$GITHUB_OUTPUT"
+          echo "release_date=$RELEASE_DATE" >> "$GITHUB_OUTPUT"
+
+          echo "Resolved: version=$APP_VERSION tag=$TAG_NAME build=$NEXT_BUILD date=$RELEASE_DATE"
+
+      - name: Update Info.plist versions
+        run: |
+          VER="${{ steps.meta.outputs.app_version }}"
+          BUILD="${{ steps.meta.outputs.build_number }}"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VER" LiquidRemote/Info.plist
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD" LiquidRemote/Info.plist
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VER" MusicBridgeCore/Info.plist
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD" MusicBridgeCore/Info.plist
+
+      - name: Run LiquidProtocol unit tests
+        run: swift test --package-path Packages/LiquidProtocol
+
+      - name: Build macOS app & package metoo-macOS.zip
+        run: |
+          xcodebuild -project LiquidRemote.xcodeproj \
+            -scheme MusicBridgeCore \
+            -configuration Release \
+            -destination 'platform=macOS' \
+            -derivedDataPath /tmp/metoo-mac-build \
+            CODE_SIGN_IDENTITY="-" \
+            DEVELOPMENT_TEAM="" \
+            build
+
+          mkdir -p /tmp/metoo-mac-stage dist
+          cp -R /tmp/metoo-mac-build/Build/Products/Release/MusicBridgeCore.app /tmp/metoo-mac-stage/metoo.app
+          ditto -c -k --sequesterRsrc --keepParent /tmp/metoo-mac-stage/metoo.app dist/metoo-macOS.zip
+
+      - name: Build iOS app & package metoo.ipa
+        run: |
+          mkdir -p dist
+          xcodebuild -project LiquidRemote.xcodeproj \
+            -scheme LiquidRemote \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath /tmp/metoo-ios-build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            build
+
+          mkdir -p /tmp/metoo-ipa/Payload
+          cp -R /tmp/metoo-ios-build/Build/Products/Release-iphoneos/LiquidRemote.app /tmp/metoo-ipa/Payload/
+          (cd /tmp/metoo-ipa && zip -qry "$GITHUB_WORKSPACE/dist/metoo.ipa" Payload)
+
+          # Sanity-check CFBundleShortVersionString inside the IPA matches target version
+          IPA_VER=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" /tmp/metoo-ipa/Payload/LiquidRemote.app/Info.plist)
+          if [ "$IPA_VER" != "${{ steps.meta.outputs.app_version }}" ]; then
+            echo "Version mismatch in IPA: expected ${{ steps.meta.outputs.app_version }}, found $IPA_VER"
+            exit 1
+          fi
+
+          IPA_SIZE=$(stat -f "%z" dist/metoo.ipa)
+          echo "ipa_size=$IPA_SIZE" >> "$GITHUB_OUTPUT"
+          ls -lh dist/
+        id: build_ios
+
+      - name: Update source.json for SideStore / AltStore
+        env:
+          APP_VERSION: ${{ steps.meta.outputs.app_version }}
+          TAG_NAME: ${{ steps.meta.outputs.tag_name }}
+          BUILD_NUMBER: ${{ steps.meta.outputs.build_number }}
+          RELEASE_DATE: ${{ steps.meta.outputs.release_date }}
+          IPA_SIZE: ${{ steps.build_ios.outputs.ipa_size }}
+          CUSTOM_NOTES: ${{ inputs.notes }}
+          REPO: ${{ github.repository }}
+        run: |
+          python3 - <<'PY'
+          import json, os, subprocess
+
+          app_version = os.environ["APP_VERSION"]
+          tag_name = os.environ["TAG_NAME"]
+          build_number = os.environ["BUILD_NUMBER"]
+          release_date = os.environ["RELEASE_DATE"]
+          ipa_size = int(os.environ["IPA_SIZE"])
+          repo = os.environ["REPO"]
+          notes = os.environ.get("CUSTOM_NOTES", "").strip()
+
+          if not notes:
+              try:
+                  prev_tag = subprocess.check_output(
+                      ["git", "describe", "--tags", "--abbrev=0", "--exclude", tag_name],
+                      text=True,
+                      stderr=subprocess.DEVNULL,
+                  ).strip()
+                  log = subprocess.check_output(
+                      ["git", "log", f"{prev_tag}..HEAD", "--pretty=format:• %s", "--no-merges"],
+                      text=True,
+                  ).strip()
+                  notes = log or f"Release {app_version}"
+              except Exception:
+                  notes = f"Release {app_version}"
+
+          with open("source.json", "r", encoding="utf-8") as f:
+              data = json.load(f)
+
+          entry = {
+              "version": app_version,
+              "buildVersion": build_number,
+              "date": release_date,
+              "localizedDescription": notes,
+              "downloadURL": f"https://github.com/{repo}/releases/download/{tag_name}/metoo.ipa",
+              "size": ipa_size,
+              "minOSVersion": "17.0",
+          }
+
+          versions = [v for v in data["apps"][0].get("versions", []) if v.get("version") != app_version]
+          data["apps"][0]["versions"] = [entry] + versions
+
+          with open("source.json", "w", encoding="utf-8") as f:
+              json.dump(data, f, indent=2, ensure_ascii=False)
+              f.write("\n")
+          PY
+          python3 -m json.tool source.json > /dev/null
+
+      - name: Commit updated source.json & Info.plist back to main
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add source.json LiquidRemote/Info.plist MusicBridgeCore/Info.plist
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(release): publish ${{ steps.meta.outputs.tag_name }} [skip ci]"
+            git push origin HEAD:main
+          fi
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ steps.meta.outputs.tag_name }}
+          APP_VERSION: ${{ steps.meta.outputs.app_version }}
+          CUSTOM_NOTES: ${{ inputs.notes }}
+          REPO: ${{ github.repository }}
+        run: |
+          if gh release view "$TAG_NAME" --repo "$REPO" >/dev/null 2>&1; then
+            gh release upload "$TAG_NAME" dist/metoo.ipa dist/metoo-macOS.zip --repo "$REPO" --clobber
+          else
+            if [ -n "$CUSTOM_NOTES" ]; then
+              gh release create "$TAG_NAME" dist/metoo.ipa dist/metoo-macOS.zip \
+                --repo "$REPO" \
+                --title "metoo $TAG_NAME" \
+                --notes "$CUSTOM_NOTES"
+            else
+              gh release create "$TAG_NAME" dist/metoo.ipa dist/metoo-macOS.zip \
+                --repo "$REPO" \
+                --title "metoo $TAG_NAME" \
+                --generate-notes
+            fi
+          fi

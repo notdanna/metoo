@@ -6,3 +6,4 @@ xcuserdata/
 *.ipa
 *.ipa.zip
 *-macOS.zip
+dist/
