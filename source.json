@@ -20,6 +20,15 @@
       "category": "entertainment",
       "versions": [
         {
+          "version": "1.0.2",
+          "buildVersion": "3",
+          "date": "2026-12-22",
+          "localizedDescription": "• Fixed native iOS Dynamic Island & Lock Screen Now Playing player when streaming audio to This iPhone\n• Added Lock Screen / Dynamic Island timeline scrubbing support\n• Uses AVAudioSession longFormAudio policy for clean AirPods & system media routing",
+          "downloadURL": "https://github.com/notdanna/metoo/releases/download/v1.0.2/metoo.ipa",
+          "size": 1193642,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "1.0.1",
           "buildVersion": "2",
           "date": "2026-12-22",

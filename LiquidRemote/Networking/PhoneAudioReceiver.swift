@@ -11,6 +11,7 @@ final class PhoneAudioReceiver: ObservableObject {
     @Published private(set) var isConnecting = false
 
     var onRemoteCommand: ((String) -> Void)?
+    var onSeekCommand: ((Double) -> Void)?
 
     private let networkQueue = DispatchQueue(label: "com.dam.metoo.ios.audio.net", qos: .userInteractive)
     private let decodeQueue = DispatchQueue(label: "com.dam.metoo.ios.audio.decode", qos: .userInteractive)
@@ -18,6 +19,7 @@ final class PhoneAudioReceiver: ObservableObject {
     private var connection: NWConnection?
     private var headerParsed = false
     private var incomingBuffer = Data()
+    private var sessionToken: UInt64 = 0
 
     // Audio playback engine
     private var audioEngine: AVAudioEngine?
@@ -61,21 +63,31 @@ final class PhoneAudioReceiver: ObservableObject {
     }
 
     func start(host: String, port: UInt16) {
-        stop()
+        // Tear down any previous stream cleanly BEFORE registering the new session
+        sessionToken &+= 1
+        let myToken = sessionToken
+        teardownConnectionAndEngine(deactivateSession: false)
 
         DispatchQueue.main.async {
+            guard self.sessionToken == myToken else { return }
             self.isConnecting = true
         }
 
         do {
             try setupAudioSessionAndEngine()
-            setupRemoteCommandCenter()
         } catch {
             DispatchQueue.main.async {
+                guard self.sessionToken == myToken else { return }
                 self.isConnecting = false
                 self.isActive = false
             }
             return
+        }
+
+        DispatchQueue.main.async {
+            guard self.sessionToken == myToken else { return }
+            UIApplication.shared.beginReceivingRemoteControlEvents()
+            self.setupRemoteCommandCenter()
         }
 
         let tcpOptions = NWProtocolTCP.Options()
@@ -91,21 +103,22 @@ final class PhoneAudioReceiver: ObservableObject {
         connection = conn
 
         conn.stateUpdateHandler = { [weak self] state in
-            guard let self else { return }
+            guard let self, self.sessionToken == myToken else { return }
             switch state {
             case .ready:
                 let req = "GET /audio/stream HTTP/1.1\r\nHost: \(host)\r\nConnection: keep-alive\r\n\r\n"
                 conn.send(content: Data(req.utf8), completion: .contentProcessed { [weak self] err in
-                    guard let self else { return }
+                    guard let self, self.sessionToken == myToken else { return }
                     if err != nil {
                         self.stop()
                         return
                     }
                     DispatchQueue.main.async {
+                        guard self.sessionToken == myToken else { return }
                         self.isConnecting = false
                         self.isActive = true
                     }
-                    self.receiveNextChunk(on: conn)
+                    self.receiveNextChunk(on: conn, token: myToken)
                 })
             case .failed, .cancelled:
                 self.stop()
@@ -118,6 +131,22 @@ final class PhoneAudioReceiver: ObservableObject {
     }
 
     func stop() {
+        sessionToken &+= 1
+        let stopToken = sessionToken
+        teardownConnectionAndEngine(deactivateSession: true)
+
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.sessionToken == stopToken else { return }
+            self.teardownRemoteCommandCenter()
+            UIApplication.shared.endReceivingRemoteControlEvents()
+            MPNowPlayingInfoCenter.default().playbackState = .stopped
+            MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+            self.isConnecting = false
+            self.isActive = false
+        }
+    }
+
+    private func teardownConnectionAndEngine(deactivateSession: Bool) {
         connection?.stateUpdateHandler = nil
         connection?.cancel()
         connection = nil
@@ -127,8 +156,7 @@ final class PhoneAudioReceiver: ObservableObject {
             self?.incomingBuffer.removeAll(keepingCapacity: false)
         }
 
-        decodeQueue.async { [weak self] in
-            guard let self else { return }
+        decodeQueue.sync {
             self.playerNode?.stop()
             self.audioEngine?.stop()
             self.playerNode = nil
@@ -140,15 +168,9 @@ final class PhoneAudioReceiver: ObservableObject {
             self.scheduledChunksCount = 0
             self.hasStartedPlayback = false
             self.bufferLock.unlock()
-            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
-        }
-
-        DispatchQueue.main.async { [weak self] in
-            guard let self else { return }
-            self.teardownRemoteCommandCenter()
-            MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
-            self.isConnecting = false
-            self.isActive = false
+            if deactivateSession {
+                try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+            }
         }
     }
 
@@ -168,26 +190,38 @@ final class PhoneAudioReceiver: ObservableObject {
         isPlaying: Bool,
         artwork: UIImage?
     ) {
-        guard isActive else { return }
-        var info: [String: Any] = [
-            MPMediaItemPropertyTitle: title,
-            MPMediaItemPropertyArtist: artist,
-            MPMediaItemPropertyAlbumTitle: album,
-            MPMediaItemPropertyPlaybackDuration: duration,
-            MPNowPlayingInfoPropertyElapsedPlaybackTime: position,
-            MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? 1.0 : 0.0
-        ]
-        if let artwork {
-            info[MPMediaItemPropertyArtwork] = MPMediaItemArtwork(boundsSize: artwork.size) { _ in artwork }
+        let apply = {
+            guard self.isActive else { return }
+            var info: [String: Any] = [
+                MPMediaItemPropertyTitle: title,
+                MPMediaItemPropertyArtist: artist,
+                MPMediaItemPropertyAlbumTitle: album,
+                MPMediaItemPropertyPlaybackDuration: max(0, duration),
+                MPNowPlayingInfoPropertyElapsedPlaybackTime: max(0, position),
+                MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? 1.0 : 0.0,
+                MPNowPlayingInfoPropertyDefaultPlaybackRate: 1.0,
+                MPNowPlayingInfoPropertyMediaType: MPNowPlayingInfoMediaType.audio.rawValue
+            ]
+            if let artwork {
+                info[MPMediaItemPropertyArtwork] = MPMediaItemArtwork(boundsSize: artwork.size) { _ in artwork }
+            }
+            let center = MPNowPlayingInfoCenter.default()
+            center.nowPlayingInfo = info
+            center.playbackState = isPlaying ? .playing : .paused
         }
-        MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+
+        if Thread.isMainThread {
+            apply()
+        } else {
+            DispatchQueue.main.async(execute: apply)
+        }
     }
 
     // MARK: - Audio Engine & Decoder Setup
 
     private func setupAudioSessionAndEngine() throws {
         let session = AVAudioSession.sharedInstance()
-        try session.setCategory(.playback, mode: .default, options: [])
+        try session.setCategory(.playback, mode: .default, policy: .longFormAudio, options: [])
         try session.setPreferredSampleRate(48_000)
         try session.setPreferredIOBufferDuration(0.021)
         try session.setActive(true)
@@ -234,9 +268,9 @@ final class PhoneAudioReceiver: ObservableObject {
 
     // MARK: - Stream Parsing & Decoding
 
-    private func receiveNextChunk(on conn: NWConnection) {
+    private func receiveNextChunk(on conn: NWConnection, token: UInt64) {
         conn.receive(minimumIncompleteLength: 1, maximumLength: 32_768) { [weak self] data, _, isComplete, error in
-            guard let self else { return }
+            guard let self, self.sessionToken == token else { return }
             if let data, !data.isEmpty {
                 self.processIncomingBytes(data)
             }
@@ -244,7 +278,7 @@ final class PhoneAudioReceiver: ObservableObject {
                 self.stop()
                 return
             }
-            self.receiveNextChunk(on: conn)
+            self.receiveNextChunk(on: conn, token: token)
         }
     }
 
@@ -414,11 +448,18 @@ final class PhoneAudioReceiver: ObservableObject {
         }
     }
 
-    // MARK: - Lock Screen / AirPods Remote Commands
+    // MARK: - Lock Screen / Dynamic Island / AirPods Remote Commands
 
     private func setupRemoteCommandCenter() {
         teardownRemoteCommandCenter()
         let center = MPRemoteCommandCenter.shared()
+
+        center.playCommand.isEnabled = true
+        center.pauseCommand.isEnabled = true
+        center.togglePlayPauseCommand.isEnabled = true
+        center.nextTrackCommand.isEnabled = true
+        center.previousTrackCommand.isEnabled = true
+        center.changePlaybackPositionCommand.isEnabled = true
 
         let playToken = center.playCommand.addTarget { [weak self] _ in
             self?.onRemoteCommand?("playpause")
@@ -440,7 +481,14 @@ final class PhoneAudioReceiver: ObservableObject {
             self?.onRemoteCommand?("previous")
             return .success
         }
-        remoteCommandTokens = [playToken, pauseToken, toggleToken, nextToken, prevToken]
+        let seekToken = center.changePlaybackPositionCommand.addTarget { [weak self] event in
+            guard let posEvent = event as? MPChangePlaybackPositionCommandEvent else {
+                return .commandFailed
+            }
+            self?.onSeekCommand?(posEvent.positionTime)
+            return .success
+        }
+        remoteCommandTokens = [playToken, pauseToken, toggleToken, nextToken, prevToken, seekToken]
     }
 
     private func teardownRemoteCommandCenter() {
@@ -450,6 +498,14 @@ final class PhoneAudioReceiver: ObservableObject {
         center.togglePlayPauseCommand.removeTarget(nil)
         center.nextTrackCommand.removeTarget(nil)
         center.previousTrackCommand.removeTarget(nil)
+        center.changePlaybackPositionCommand.removeTarget(nil)
+
+        center.playCommand.isEnabled = false
+        center.pauseCommand.isEnabled = false
+        center.togglePlayPauseCommand.isEnabled = false
+        center.nextTrackCommand.isEnabled = false
+        center.previousTrackCommand.isEnabled = false
+        center.changePlaybackPositionCommand.isEnabled = false
         remoteCommandTokens.removeAll()
     }
 

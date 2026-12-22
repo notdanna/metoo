@@ -274,6 +274,7 @@ final class RemoteViewModel: ObservableObject {
         // Hold optimistic state for up to 950ms until Mac confirms matching state (clears immediately on match)
         optimisticPlaybackUntil = now.addingTimeInterval(0.95)
         client.send(.playpause)
+        syncNowPlayingCenter()
     }
 
     func toggleShuffle() {
@@ -311,6 +312,7 @@ final class RemoteViewModel: ObservableObject {
         basePosition = position
         baseTimestamp = Date().timeIntervalSince1970
         client.send(.seek(position: position))
+        syncNowPlayingCenter()
     }
 
     func updateVolume(_ newVolume: Double) {
@@ -597,6 +599,12 @@ final class RemoteViewModel: ObservableObject {
                 default:
                     break
                 }
+            }
+        }
+
+        audioReceiver.onSeekCommand = { [weak self] position in
+            Task { @MainActor in
+                self?.seek(to: position)
             }
         }
     }
