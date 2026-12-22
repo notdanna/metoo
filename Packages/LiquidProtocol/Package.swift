@@ -16,6 +16,10 @@ let package = Package(
     targets: [
         .target(
             name: "LiquidProtocol"
+        ),
+        .testTarget(
+            name: "LiquidProtocolTests",
+            dependencies: ["LiquidProtocol"]
         )
     ]
 )
