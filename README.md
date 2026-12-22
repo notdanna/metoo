@@ -1,8 +1,8 @@
-<div align="center">
-  <img src="LiquidRemote/Assets.xcassets/AppIcon.appiconset/AppIcon-Light.png" width="120" height="120" alt="metoo App Icon" style="border-radius: 26px;" />
+
   <h1>metoo</h1>
   <p><strong>A modern, native Liquid Glass remote for Apple Music on Mac — built because Apple refuses to update iTunes Remote DDD:</strong></p>
 
+<img width="2400" height="1350" alt="metoo_showcase" src="https://github.com/user-attachments/assets/eead3723-ce6b-4f66-b5b5-05ea234f85cf" />
 
   <p>
     <a href="https://github.com/notdanna/metoo/releases/latest">
