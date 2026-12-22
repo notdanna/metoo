@@ -20,6 +20,15 @@
       "category": "entertainment",
       "versions": [
         {
+          "version": "1.0.1",
+          "buildVersion": "2",
+          "date": "2026-12-22",
+          "localizedDescription": "• Fixed active track highlight alignment and margins in Queue\n• Cleaner Queue and Search rows without empty icon boxes\n• Improved 2x2 playlist artwork mosaics",
+          "downloadURL": "https://github.com/notdanna/metoo/releases/download/v1.0.1/metoo.ipa",
+          "size": 1188305,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "1.0",
           "buildVersion": "2",
           "date": "2026-12-22",
