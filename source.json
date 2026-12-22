@@ -21,11 +21,11 @@
       "versions": [
         {
           "version": "1.0.2",
-          "buildVersion": "3",
+          "buildVersion": "4",
           "date": "2026-12-22",
-          "localizedDescription": "• Fixed native iOS Dynamic Island & Lock Screen Now Playing player when streaming audio to This iPhone\n• Added Lock Screen / Dynamic Island timeline scrubbing support\n• Uses AVAudioSession longFormAudio policy for clean AirPods & system media routing",
+          "localizedDescription": "• Release v1.0.2: Fix native Dynamic Island & Lock Screen Now Playing when streaming to iPhone\n• Update README.md by removing app icon\n• Add automated GitHub Actions release workflow for iOS, macOS & SideStore",
           "downloadURL": "https://github.com/notdanna/metoo/releases/download/v1.0.2/metoo.ipa",
-          "size": 1193642,
+          "size": 1199277,
           "minOSVersion": "17.0"
         },
         {

@@ -4,33 +4,33 @@
 <dict>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
+	<key>CFBundleDisplayName</key>
+	<string>metoo</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
 	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
-	<key>CFBundleDisplayName</key>
-	<string>metoo</string>
 	<key>CFBundleName</key>
 	<string>metoo</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.0.1</string>
+	<string>1.0.2</string>
 	<key>CFBundleVersion</key>
-	<string>2</string>
+	<string>4</string>
 	<key>LSUIElement</key>
 	<true/>
 	<key>NSAppleEventsUsageDescription</key>
 	<string>LiquidRemote requiere permiso para comunicarse con Apple Music para el control multimedia.</string>
 	<key>NSAudioCaptureUsageDescription</key>
 	<string>metoo necesita acceso al audio del sistema para transmitir la música de Apple Music hacia tu iPhone.</string>
-	<key>NSLocalNetworkUsageDescription</key>
-	<string>LiquidRemote escucha en la red local para conectar tu iPhone automáticamente.</string>
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_liquidremote._tcp</string>
 	</array>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>LiquidRemote escucha en la red local para conectar tu iPhone automáticamente.</string>
 </dict>
 </plist>
