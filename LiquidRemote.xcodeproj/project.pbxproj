@@ -37,7 +37,40 @@
 		A11111111111111111111002 /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = A11111111111111111112002 /* InfoPlist.xcstrings */; };
 		B22222222222222222221001 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = B22222222222222222222001 /* Localizable.xcstrings */; };
 		B22222222222222222221002 /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = B22222222222222222222002 /* InfoPlist.xcstrings */; };
+		C33333333333333333331001 /* HardwareVolumeController.swift in Sources */ = {isa = PBXBuildFile; fileRef = C33333333333333333332001 /* HardwareVolumeController.swift */; };
+		C33333333333333333331002 /* LiveActivityShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = C33333333333333333332002 /* LiveActivityShared.swift */; };
+		C33333333333333333331003 /* MetooLiveActivityManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = C33333333333333333332003 /* MetooLiveActivityManager.swift */; };
+		C33333333333333333331004 /* LiveActivityShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = C33333333333333333332002 /* LiveActivityShared.swift */; };
+		C33333333333333333331005 /* MetooLiveActivityWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = C33333333333333333332004 /* MetooLiveActivityWidget.swift */; };
+		C33333333333333333331006 /* ActivityKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C33333333333333333332007 /* ActivityKit.framework */; };
+		C33333333333333333331007 /* AppIntents.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C33333333333333333332008 /* AppIntents.framework */; };
+		C33333333333333333331008 /* ActivityKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C33333333333333333332007 /* ActivityKit.framework */; };
+		C33333333333333333331009 /* AppIntents.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C33333333333333333332008 /* AppIntents.framework */; };
+		C33333333333333333331010 /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C33333333333333333332009 /* WidgetKit.framework */; };
+		C33333333333333333331011 /* LiquidRemoteWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = C33333333333333333332010 /* LiquidRemoteWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, CodeSignOnCopy, ); }; };
 /* End PBXBuildFile section */
+/* Begin PBXContainerItemProxy section */
+		C33333333333333333334001 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 98F54143AB4E86B28C3AFEE0 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = C33333333333333333335001;
+			remoteInfo = LiquidRemoteWidgets;
+		};
+/* End PBXContainerItemProxy section */
+/* Begin PBXCopyFilesBuildPhase section */
+		C33333333333333333334002 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				C33333333333333333331011 /* LiquidRemoteWidgets.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 /* Begin PBXFileReference section */
 		B40AB09DB06B01561C332AA2 /* MusicBridgeCore.app */ = {isa = PBXFileReference; explicitFileType = "wrapper.application"; includeInIndex = 0; path = "MusicBridgeCore.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		335DCB16828ACEBFACC08E17 /* LiquidRemote.app */ = {isa = PBXFileReference; explicitFileType = "wrapper.application"; includeInIndex = 0; path = "LiquidRemote.app"; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -75,6 +108,16 @@
 		A11111111111111111112002 /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; name = "InfoPlist.xcstrings"; path = "MusicBridgeCore/InfoPlist.xcstrings"; sourceTree = "<group>"; };
 		B22222222222222222222001 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; name = "Localizable.xcstrings"; path = "LiquidRemote/Localizable.xcstrings"; sourceTree = "<group>"; };
 		B22222222222222222222002 /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; name = "InfoPlist.xcstrings"; path = "LiquidRemote/InfoPlist.xcstrings"; sourceTree = "<group>"; };
+		C33333333333333333332001 /* HardwareVolumeController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "HardwareVolumeController.swift"; path = "LiquidRemote/Utilities/HardwareVolumeController.swift"; sourceTree = "<group>"; };
+		C33333333333333333332002 /* LiveActivityShared.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "LiveActivityShared.swift"; path = "LiquidRemote/LiveActivity/LiveActivityShared.swift"; sourceTree = "<group>"; };
+		C33333333333333333332003 /* MetooLiveActivityManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MetooLiveActivityManager.swift"; path = "LiquidRemote/LiveActivity/MetooLiveActivityManager.swift"; sourceTree = "<group>"; };
+		C33333333333333333332004 /* MetooLiveActivityWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MetooLiveActivityWidget.swift"; path = "LiquidRemoteWidgets/MetooLiveActivityWidget.swift"; sourceTree = "<group>"; };
+		C33333333333333333332005 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = "Info.plist"; path = "LiquidRemoteWidgets/Info.plist"; sourceTree = "<group>"; };
+		C33333333333333333332006 /* LiquidRemoteWidgets.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; name = "LiquidRemoteWidgets.entitlements"; path = "LiquidRemoteWidgets/LiquidRemoteWidgets.entitlements"; sourceTree = "<group>"; };
+		C33333333333333333332007 /* ActivityKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = "ActivityKit.framework"; path = "System/Library/Frameworks/ActivityKit.framework"; sourceTree = SDKROOT; };
+		C33333333333333333332008 /* AppIntents.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = "AppIntents.framework"; path = "System/Library/Frameworks/AppIntents.framework"; sourceTree = SDKROOT; };
+		C33333333333333333332009 /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = "WidgetKit.framework"; path = "System/Library/Frameworks/WidgetKit.framework"; sourceTree = SDKROOT; };
+		C33333333333333333332010 /* LiquidRemoteWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = "LiquidRemoteWidgets.appex"; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 /* Begin PBXFrameworksBuildPhase section */
 		FC204E643A3AD8F0CB26835A /* Frameworks */ = {
@@ -97,7 +140,19 @@
 				73F2261CB5146DE87C871CC0 /* Network.framework in Frameworks */,
 				86624E409CD0AA2D744307C7 /* AVFoundation.framework in Frameworks */,
 				8B0603DC03F605C50F255F03 /* MediaPlayer.framework in Frameworks */,
+				C33333333333333333331006 /* ActivityKit.framework in Frameworks */,
+				C33333333333333333331007 /* AppIntents.framework in Frameworks */,
 				6B0A50AEAD27C2EACB569DF5 /* LiquidProtocol in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C33333333333333333335002 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C33333333333333333331008 /* ActivityKit.framework in Frameworks */,
+				C33333333333333333331009 /* AppIntents.framework in Frameworks */,
+				C33333333333333333331010 /* WidgetKit.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -108,6 +163,7 @@
 			children = (
 				A74CB67855C9A43ADDB47355 /* MusicBridgeCore */,
 				1864C37E050BFD79195C3485 /* LiquidRemote */,
+				C33333333333333333333001 /* LiquidRemoteWidgets */,
 				EABFBAFB1A399B79F432AE0E /* Frameworks */,
 				550258979F7021997C570D6F /* Products */,
 			);
@@ -146,6 +202,9 @@
 				E4628B8642311FE8262E77AB,
 				690FF6A682DB8620DEA84FF7,
 				21AFE28D0CAAE1BEDE055078,
+				C33333333333333333332001,
+				C33333333333333333332002,
+				C33333333333333333332003,
 				D9E7723433C9D652F01D8021,
 				B22222222222222222222001,
 				B22222222222222222222002,
@@ -153,6 +212,16 @@
 				70FFCBF279E17ECF23310223,
 			);
 			name = LiquidRemote;
+			sourceTree = "<group>";
+		};
+		C33333333333333333333001 /* LiquidRemoteWidgets */ = {
+			isa = PBXGroup;
+			children = (
+				C33333333333333333332004,
+				C33333333333333333332005,
+				C33333333333333333332006,
+			);
+			name = LiquidRemoteWidgets;
 			sourceTree = "<group>";
 		};
 		EABFBAFB1A399B79F432AE0E /* Frameworks */ = {
@@ -164,6 +233,9 @@
 				FB0E4248A5AD7D166F538937,
 				7791D7B9E6CBBE81D22FDAF8,
 				ADE5BFBC9927CC4DEB677CCF,
+				C33333333333333333332007,
+				C33333333333333333332008,
+				C33333333333333333332009,
 			);
 			name = Frameworks;
 			sourceTree = "<group>";
@@ -173,6 +245,7 @@
 			children = (
 				B40AB09DB06B01561C332AA2,
 				335DCB16828ACEBFACC08E17,
+				C33333333333333333332010,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -204,9 +277,12 @@
 				29628ACC16DBE4EBB6AEEFCB /* Sources */,
 				CE4664E3F1A1C1EDD8F756F8 /* Frameworks */,
 				35800D916D0A96E3B6781952 /* Resources */,
+				C33333333333333333334002 /* Embed Foundation Extensions */,
 			);
 			buildRules = ();
-			dependencies = ();
+			dependencies = (
+				C33333333333333333334003 /* PBXTargetDependency */,
+			);
 			name = LiquidRemote;
 			packageProductDependencies = (
 				A6E44AA6BF0D3296A4CB1111 /* LiquidProtocol */,
@@ -214,6 +290,21 @@
 			productName = LiquidRemote;
 			productReference = 335DCB16828ACEBFACC08E17;
 			productType = "com.apple.product-type.application";
+		};
+		C33333333333333333335001 /* LiquidRemoteWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C33333333333333333336001;
+			buildPhases = (
+				C33333333333333333335003 /* Sources */,
+				C33333333333333333335002 /* Frameworks */,
+				C33333333333333333335004 /* Resources */,
+			);
+			buildRules = ();
+			dependencies = ();
+			name = LiquidRemoteWidgets;
+			productName = LiquidRemoteWidgets;
+			productReference = C33333333333333333332010;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 /* Begin PBXProject section */
@@ -238,6 +329,7 @@
 			targets = (
 				1A26D2BF8A018899A1ACDC0B /* MusicBridgeCore */,
 				2C715AF4215E2E638852480A /* LiquidRemote */,
+				C33333333333333333335001 /* LiquidRemoteWidgets */,
 			);
 		};
 /* End PBXProject section */
@@ -260,6 +352,12 @@
 				B22222222222222222221001 /* Localizable.xcstrings in Resources */,
 				B22222222222222222221002 /* InfoPlist.xcstrings in Resources */,
 			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C33333333333333333335004 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
@@ -290,10 +388,29 @@
 				B0D3EBC83254E007D4D33FB1 /* PlaylistsQueueSheetView.swift in Sources */,
 				1BB857204DA338B5F1A79C9D /* SearchSheetView.swift in Sources */,
 				A9D2B23B4085D7D1D1E281A0 /* LiquidRemoteApp.swift in Sources */,
+				C33333333333333333331001 /* HardwareVolumeController.swift in Sources */,
+				C33333333333333333331002 /* LiveActivityShared.swift in Sources */,
+				C33333333333333333331003 /* MetooLiveActivityManager.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C33333333333333333335003 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C33333333333333333331004 /* LiveActivityShared.swift in Sources */,
+				C33333333333333333331005 /* MetooLiveActivityWidget.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
+/* Begin PBXTargetDependency section */
+		C33333333333333333334003 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = C33333333333333333335001 /* LiquidRemoteWidgets */;
+			targetProxy = C33333333333333333334001 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 /* Begin XCBuildConfiguration section */
 		936FDC50A361D7EBBD570BAB /* Debug */ = {
 			isa = XCBuildConfiguration;
@@ -411,6 +528,54 @@
 			};
 			name = Release;
 		};
+		C33333333333333333336002 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = "LiquidRemoteWidgets/LiquidRemoteWidgets.entitlements";
+				CODE_SIGN_STYLE = "Automatic";
+				DEVELOPMENT_TEAM = "96CM2YQ2DB";
+				GENERATE_INFOPLIST_FILE = "NO";
+				INFOPLIST_FILE = "LiquidRemoteWidgets/Info.plist";
+				IPHONEOS_DEPLOYMENT_TARGET = "17.0";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "com.dam.metoo.widgets";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = "iphoneos";
+				SKIP_INSTALL = "YES";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		C33333333333333333336003 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = "LiquidRemoteWidgets/LiquidRemoteWidgets.entitlements";
+				CODE_SIGN_STYLE = "Automatic";
+				DEVELOPMENT_TEAM = "96CM2YQ2DB";
+				GENERATE_INFOPLIST_FILE = "NO";
+				INFOPLIST_FILE = "LiquidRemoteWidgets/Info.plist";
+				IPHONEOS_DEPLOYMENT_TARGET = "17.0";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "com.dam.metoo.widgets";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = "iphoneos";
+				SKIP_INSTALL = "YES";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 /* Begin XCConfigurationList section */
 		C5A8B79996CDCB687FCFCBE6 /* Build configuration list for PBXProject */ = {
@@ -436,6 +601,15 @@
 			buildConfigurations = (
 				C6657F05B84F05A26D8A437A /* Debug */,
 				D89A160FA3D5BE04F3B87256 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		C33333333333333333336001 /* Build configuration list for PBXNativeTarget "LiquidRemoteWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C33333333333333333336002 /* Debug */,
+				C33333333333333333336003 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
