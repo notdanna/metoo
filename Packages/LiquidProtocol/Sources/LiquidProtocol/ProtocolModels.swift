@@ -60,19 +60,22 @@ public struct AirPlayDevicePayload: Codable, Sendable, Equatable, Identifiable {
     public let selected: Bool
     public let kind: String?
     public let available: Bool?
+    public let volume: Int?
 
     public init(
         id: String,
         name: String,
         selected: Bool,
         kind: String? = nil,
-        available: Bool? = true
+        available: Bool? = true,
+        volume: Int? = nil
     ) {
         self.id = id
         self.name = name
         self.selected = selected
         self.kind = kind
         self.available = available
+        self.volume = volume
     }
 }
 
@@ -118,6 +121,11 @@ public struct PlaylistPayload: Codable, Sendable, Equatable, Identifiable {
     }
 }
 
+public enum TrackPlaybackMode: String, Codable, Sendable, Equatable {
+    case playlist
+    case recommendations
+}
+
 public struct PlayerStateData: Codable, Sendable, Equatable {
     public let playbackState: PlaybackState
     public let volume: Int
@@ -130,7 +138,11 @@ public struct PlayerStateData: Codable, Sendable, Equatable {
     public let shuffleEnabled: Bool?
     public let repeatMode: RepeatMode?
     public let currentPlaylistName: String?
+    public let currentPlaylistId: String?
     public let queue: [QueueTrackPayload]?
+    public let recommendationsMode: Bool?
+    public let sleepTimerEndTimestamp: TimeInterval?
+    public let sleepTimerEndOfTrack: Bool?
 
     public init(
         playbackState: PlaybackState,
@@ -144,7 +156,11 @@ public struct PlayerStateData: Codable, Sendable, Equatable {
         shuffleEnabled: Bool? = nil,
         repeatMode: RepeatMode? = nil,
         currentPlaylistName: String? = nil,
-        queue: [QueueTrackPayload]? = nil
+        currentPlaylistId: String? = nil,
+        queue: [QueueTrackPayload]? = nil,
+        recommendationsMode: Bool? = nil,
+        sleepTimerEndTimestamp: TimeInterval? = nil,
+        sleepTimerEndOfTrack: Bool? = nil
     ) {
         self.playbackState = playbackState
         self.volume = volume
@@ -157,7 +173,11 @@ public struct PlayerStateData: Codable, Sendable, Equatable {
         self.shuffleEnabled = shuffleEnabled
         self.repeatMode = repeatMode
         self.currentPlaylistName = currentPlaylistName
+        self.currentPlaylistId = currentPlaylistId
         self.queue = queue
+        self.recommendationsMode = recommendationsMode
+        self.sleepTimerEndTimestamp = sleepTimerEndTimestamp
+        self.sleepTimerEndOfTrack = sleepTimerEndOfTrack
     }
 }
 
@@ -165,6 +185,8 @@ public struct ServerEnvelope: Codable, Sendable, Equatable {
     public let type: String
     public let data: PlayerStateData?
     public let playlists: [PlaylistPayload]?
+    public let playlistId: String?
+    public let playlistTracks: [QueueTrackPayload]?
     public let searchQuery: String?
     public let searchResults: [QueueTrackPayload]?
 
@@ -172,12 +194,16 @@ public struct ServerEnvelope: Codable, Sendable, Equatable {
         type: String,
         data: PlayerStateData? = nil,
         playlists: [PlaylistPayload]? = nil,
+        playlistId: String? = nil,
+        playlistTracks: [QueueTrackPayload]? = nil,
         searchQuery: String? = nil,
         searchResults: [QueueTrackPayload]? = nil
     ) {
         self.type = type
         self.data = data
         self.playlists = playlists
+        self.playlistId = playlistId
+        self.playlistTracks = playlistTracks
         self.searchQuery = searchQuery
         self.searchResults = searchResults
     }
@@ -188,6 +214,10 @@ public struct ServerEnvelope: Codable, Sendable, Equatable {
 
     public static func playlistsResponse(_ playlists: [PlaylistPayload]) -> ServerEnvelope {
         ServerEnvelope(type: "playlists_response", playlists: playlists)
+    }
+
+    public static func playlistTracksResponse(playlistId: String, tracks: [QueueTrackPayload]) -> ServerEnvelope {
+        ServerEnvelope(type: "playlist_tracks_response", playlistId: playlistId, playlistTracks: tracks)
     }
 
     public static func searchResponse(query: String, results: [QueueTrackPayload]) -> ServerEnvelope {
@@ -206,6 +236,14 @@ public struct RemoteCommand: Codable, Sendable, Equatable {
     public let trackId: String?
     public let query: String?
     public let url: String?
+    public let playMode: TrackPlaybackMode?
+    public let albumName: String?
+    public let artistName: String?
+    public let fromIndex: Int?
+    public let toIndex: Int?
+    public let queueIndex: Int?
+    public let minutes: Int?
+    public let endOfTrack: Bool?
 
     public init(
         action: String,
@@ -215,7 +253,15 @@ public struct RemoteCommand: Codable, Sendable, Equatable {
         playlistId: String? = nil,
         trackId: String? = nil,
         query: String? = nil,
-        url: String? = nil
+        url: String? = nil,
+        playMode: TrackPlaybackMode? = nil,
+        albumName: String? = nil,
+        artistName: String? = nil,
+        fromIndex: Int? = nil,
+        toIndex: Int? = nil,
+        queueIndex: Int? = nil,
+        minutes: Int? = nil,
+        endOfTrack: Bool? = nil
     ) {
         self.action = action
         self.value = value
@@ -225,14 +271,28 @@ public struct RemoteCommand: Codable, Sendable, Equatable {
         self.trackId = trackId
         self.query = query
         self.url = url
+        self.playMode = playMode
+        self.albumName = albumName
+        self.artistName = artistName
+        self.fromIndex = fromIndex
+        self.toIndex = toIndex
+        self.queueIndex = queueIndex
+        self.minutes = minutes
+        self.endOfTrack = endOfTrack
     }
 
     public static var playpause: RemoteCommand { RemoteCommand(action: "playpause") }
+    public static var play: RemoteCommand { RemoteCommand(action: "play") }
+    public static var pause: RemoteCommand { RemoteCommand(action: "pause") }
     public static var next: RemoteCommand { RemoteCommand(action: "next") }
     public static var previous: RemoteCommand { RemoteCommand(action: "previous") }
     public static var toggleShuffle: RemoteCommand { RemoteCommand(action: "toggleShuffle") }
     public static var cycleRepeat: RemoteCommand { RemoteCommand(action: "cycleRepeat") }
     public static var toggleFavorite: RemoteCommand { RemoteCommand(action: "toggleFavorite") }
+
+    public static func setFavorite(_ favorited: Bool) -> RemoteCommand {
+        RemoteCommand(action: "toggleFavorite", value: favorited ? 1 : 0)
+    }
     public static var fetchPlaylists: RemoteCommand { RemoteCommand(action: "fetchPlaylists") }
 
     public static func setVolume(_ value: Int) -> RemoteCommand {
@@ -247,12 +307,40 @@ public struct RemoteCommand: Codable, Sendable, Equatable {
         RemoteCommand(action: "selectAirPlayDevice", deviceName: name)
     }
 
+    public static func toggleAirPlayDevice(named name: String) -> RemoteCommand {
+        RemoteCommand(action: "toggleAirPlayDevice", deviceName: name)
+    }
+
+    public static func setAirPlayDeviceVolume(named name: String, volume: Int) -> RemoteCommand {
+        RemoteCommand(action: "setAirPlayDeviceVolume", value: volume, deviceName: name)
+    }
+
     public static func playPlaylist(id: String) -> RemoteCommand {
         RemoteCommand(action: "playPlaylist", playlistId: id)
     }
 
-    public static func playTrack(id: String) -> RemoteCommand {
-        RemoteCommand(action: "playTrack", trackId: id)
+    public static func fetchPlaylistTracks(playlistId: String) -> RemoteCommand {
+        RemoteCommand(action: "fetchPlaylistTracks", playlistId: playlistId)
+    }
+
+    public static func playTrack(
+        id: String,
+        playlistId: String? = nil,
+        playMode: TrackPlaybackMode? = nil
+    ) -> RemoteCommand {
+        RemoteCommand(action: "playTrack", playlistId: playlistId, trackId: id, playMode: playMode)
+    }
+
+    public static func playAlbum(name: String, artist: String? = nil) -> RemoteCommand {
+        RemoteCommand(action: "playAlbum", albumName: name, artistName: artist)
+    }
+
+    public static func playArtist(name: String) -> RemoteCommand {
+        RemoteCommand(action: "playArtist", artistName: name)
+    }
+
+    public static func setPlaybackMode(_ mode: TrackPlaybackMode) -> RemoteCommand {
+        RemoteCommand(action: "setPlaybackMode", playMode: mode)
     }
 
     public static func enqueueNext(trackId: String) -> RemoteCommand {
@@ -261,6 +349,18 @@ public struct RemoteCommand: Codable, Sendable, Equatable {
 
     public static func enqueueLast(trackId: String) -> RemoteCommand {
         RemoteCommand(action: "enqueueLast", trackId: trackId)
+    }
+
+    public static func removeFromQueue(trackId: String, queueIndex: Int? = nil) -> RemoteCommand {
+        RemoteCommand(action: "removeFromQueue", trackId: trackId, queueIndex: queueIndex)
+    }
+
+    public static func moveQueueItem(fromIndex: Int, toIndex: Int) -> RemoteCommand {
+        RemoteCommand(action: "moveQueueItem", fromIndex: fromIndex, toIndex: toIndex)
+    }
+
+    public static func setSleepTimer(minutes: Int? = nil, endOfTrack: Bool? = nil) -> RemoteCommand {
+        RemoteCommand(action: "setSleepTimer", minutes: minutes, endOfTrack: endOfTrack)
     }
 
     public static var clearQueue: RemoteCommand {

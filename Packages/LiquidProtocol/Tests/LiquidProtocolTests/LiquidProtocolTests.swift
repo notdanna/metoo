@@ -21,7 +21,8 @@ final class LiquidProtocolTests: XCTestCase {
             name: "damc",
             selected: true,
             kind: "computer",
-            available: true
+            available: true,
+            volume: 72
         )
         let queueItem = QueueTrackPayload(
             id: "music:track:ABC123",
@@ -44,7 +45,11 @@ final class LiquidProtocolTests: XCTestCase {
             shuffleEnabled: true,
             repeatMode: .all,
             currentPlaylistName: "Favoritas",
-            queue: [queueItem]
+            currentPlaylistId: "music:playlist:1",
+            queue: [queueItem],
+            recommendationsMode: false,
+            sleepTimerEndTimestamp: 1_740_929_100.0,
+            sleepTimerEndOfTrack: false
         )
 
         let envelope = ServerEnvelope.stateUpdate(state)
@@ -75,6 +80,12 @@ final class LiquidProtocolTests: XCTestCase {
                 isCurrent: false
             )
         ]
+        let plTracksData = try encoder.encode(ServerEnvelope.playlistTracksResponse(playlistId: "music:playlist:1", tracks: tracks))
+        let decodedPLTracks = try decoder.decode(ServerEnvelope.self, from: plTracksData)
+        XCTAssertEqual(decodedPLTracks.type, "playlist_tracks_response")
+        XCTAssertEqual(decodedPLTracks.playlistId, "music:playlist:1")
+        XCTAssertEqual(decodedPLTracks.playlistTracks, tracks)
+
         let searchData = try encoder.encode(ServerEnvelope.searchResponse(query: "bonita", results: tracks))
         let decodedSearch = try decoder.decode(ServerEnvelope.self, from: searchData)
         XCTAssertEqual(decodedSearch.type, "search_response")
@@ -85,19 +96,31 @@ final class LiquidProtocolTests: XCTestCase {
     func testAllRemoteCommandsEncodeExpectedActions() throws {
         let cases: [(RemoteCommand, String)] = [
             (.playpause, "playpause"),
+            (.play, "play"),
+            (.pause, "pause"),
             (.next, "next"),
             (.previous, "previous"),
             (.toggleShuffle, "toggleShuffle"),
             (.cycleRepeat, "cycleRepeat"),
             (.toggleFavorite, "toggleFavorite"),
             (.fetchPlaylists, "fetchPlaylists"),
+            (.fetchPlaylistTracks(playlistId: "music:playlist:1"), "fetchPlaylistTracks"),
             (.setVolume(80), "setVolume"),
             (.seek(position: 99.5), "seek"),
             (.selectAirPlayDevice(named: "HomePod"), "selectAirPlayDevice"),
+            (.toggleAirPlayDevice(named: "HomePod"), "toggleAirPlayDevice"),
+            (.setAirPlayDeviceVolume(named: "HomePod", volume: 55), "setAirPlayDeviceVolume"),
             (.playPlaylist(id: "music:playlist:9"), "playPlaylist"),
-            (.playTrack(id: "music:track:9"), "playTrack"),
+            (.playTrack(id: "music:track:9", playlistId: "music:playlist:1", playMode: .playlist), "playTrack"),
+            (.playAlbum(name: "Homemade", artist: "mamerico"), "playAlbum"),
+            (.playArtist(name: "mamerico"), "playArtist"),
+            (.setPlaybackMode(.recommendations), "setPlaybackMode"),
             (.enqueueNext(trackId: "music:track:9"), "enqueueNext"),
             (.enqueueLast(trackId: "music:track:9"), "enqueueLast"),
+            (.removeFromQueue(trackId: "music:track:9", queueIndex: 1), "removeFromQueue"),
+            (.moveQueueItem(fromIndex: 1, toIndex: 3), "moveQueueItem"),
+            (.setSleepTimer(minutes: 15), "setSleepTimer"),
+            (.setSleepTimer(endOfTrack: true), "setSleepTimer"),
             (.clearQueue, "clearQueue"),
             (.searchLibrary(query: "ivy"), "searchLibrary")
         ]
