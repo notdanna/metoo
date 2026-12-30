@@ -8,6 +8,9 @@ struct NowPlayingLiquidView: View {
     @State private var dragPosition: Double = 0
     @State private var isDraggingVolume = false
     @State private var localVolume: Double = 50
+    @State private var showFavoriteBurst = false
+    @State private var favoriteBurstIsFilled = true
+    @State private var favoriteBurstHideTask: Task<Void, Never>?
 
     var body: some View {
         GeometryReader { screen in
@@ -53,8 +56,16 @@ struct NowPlayingLiquidView: View {
             .frame(width: screen.size.width, height: screen.size.height)
         }
         .background {
-            GeometryReader { fullGeo in
-                ambientBackground(size: fullGeo.size)
+            ZStack {
+                GeometryReader { fullGeo in
+                    ambientBackground(size: fullGeo.size)
+                }
+                HardwareVolumeHUDBlocker(
+                    controller: viewModel.hardwareVolumeController,
+                    isActive: viewModel.isHardwareVolumeActive
+                )
+                .frame(width: 1, height: 1)
+                .allowsHitTesting(false)
             }
             .ignoresSafeArea()
         }
@@ -66,6 +77,10 @@ struct NowPlayingLiquidView: View {
         }
         .onAppear {
             localVolume = viewModel.volume
+        }
+        .onDisappear {
+            isDraggingVolume = false
+            viewModel.cancelVolumeDrag()
         }
         .overlay(alignment: .bottom) {
             if let toast = viewModel.toastMessage,
@@ -215,10 +230,39 @@ struct NowPlayingLiquidView: View {
                     x: 0,
                     y: viewModel.isPlaying ? 18 : 6
                 )
+
+            if showFavoriteBurst {
+                Image(systemName: favoriteBurstIsFilled ? "star.fill" : "star.slash.fill")
+                    .font(.system(size: 46, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .padding(22)
+                    .liquidGlassCapsuleSurface(interactive: false)
+                    .shadow(color: .black.opacity(0.35), radius: 18, y: 8)
+                    .transition(.scale(scale: 0.6).combined(with: .opacity))
+            }
         }
         .frame(width: size, height: size)
         .scaleEffect(viewModel.isPlaying ? 1.0 : 0.78)
         .animation(.spring(response: 0.42, dampingFraction: 0.78), value: viewModel.isPlaying)
+        .onTapGesture(count: 2) {
+            guard viewModel.trackID != nil else { return }
+            let willFavorite = !viewModel.isFavorited
+            favoriteBurstIsFilled = willFavorite
+            viewModel.toggleFavorite()
+            favoriteBurstHideTask?.cancel()
+            withAnimation(.spring(response: 0.28, dampingFraction: 0.65)) {
+                showFavoriteBurst = true
+            }
+            favoriteBurstHideTask = Task {
+                try? await Task.sleep(nanoseconds: 750_000_000)
+                guard !Task.isCancelled else { return }
+                await MainActor.run {
+                    withAnimation(.easeOut(duration: 0.25)) {
+                        showFavoriteBurst = false
+                    }
+                }
+            }
+        }
     }
 
     // MARK: - Title, Artist & Borderless Star / More Icons
@@ -244,7 +288,7 @@ struct NowPlayingLiquidView: View {
                 } label: {
                     Image(systemName: viewModel.isFavorited ? "star.fill" : "star")
                         .font(.system(size: 20, weight: .medium))
-                        .foregroundStyle(.white.opacity(viewModel.isFavorited ? 1.0 : 0.9))
+                        .foregroundStyle(viewModel.isFavorited ? Color(red: 0.98, green: 0.24, blue: 0.36) : Color.white.opacity(0.76))
                         .frame(width: 32, height: 32)
                 }
                 .buttonStyle(.plain)
@@ -263,6 +307,71 @@ struct NowPlayingLiquidView: View {
                         viewModel.cycleRepeat()
                     } label: {
                         Label(repeatMenuLabel, systemImage: viewModel.repeatMode == .one ? "repeat.1" : "repeat")
+                    }
+
+                    Button {
+                        viewModel.toggleRecommendationsMode()
+                    } label: {
+                        Label(
+                            viewModel.recommendationsMode
+                                ? String(localized: "Al elegir canción: Recomendaciones")
+                                : String(localized: "Al elegir canción: Seguir playlist"),
+                            systemImage: viewModel.recommendationsMode ? "infinity" : "music.note.list"
+                        )
+                    }
+
+                    Menu {
+                        ForEach([5, 15, 30, 45, 60], id: \.self) { mins in
+                            Button("\(mins) min") {
+                                viewModel.setSleepTimer(minutes: mins)
+                            }
+                        }
+
+                        Button {
+                            viewModel.setSleepTimerEndOfTrack()
+                        } label: {
+                            Label("Al terminar la canción", systemImage: "music.note")
+                        }
+
+                        if viewModel.hasActiveSleepTimer {
+                            Divider()
+                            Button(role: .destructive) {
+                                viewModel.cancelSleepTimer()
+                            } label: {
+                                Label("Cancelar temporizador", systemImage: "xmark.circle")
+                            }
+                        }
+                    } label: {
+                        Label(
+                            viewModel.hasActiveSleepTimer
+                                ? String(localized: "Temporizador activo")
+                                : String(localized: "Temporizador de apagado"),
+                            systemImage: "moon.zzz"
+                        )
+                    }
+
+                    Divider()
+
+                    Button {
+                        viewModel.toggleHardwareVolumeControl()
+                    } label: {
+                        Label(
+                            viewModel.hardwareVolumeControlEnabled
+                                ? String(localized: "Botones de volumen: Activados")
+                                : String(localized: "Botones de volumen: Desactivados"),
+                            systemImage: viewModel.hardwareVolumeControlEnabled ? "speaker.wave.2.fill" : "speaker.slash"
+                        )
+                    }
+
+                    Button {
+                        viewModel.toggleLiveActivity()
+                    } label: {
+                        Label(
+                            viewModel.liveActivityEnabled
+                                ? String(localized: "Live Activity: Activada")
+                                : String(localized: "Live Activity: Desactivada"),
+                            systemImage: "platter.filled.top.and.arrow.up.iphone"
+                        )
                     }
 
                     Divider()
@@ -292,7 +401,7 @@ struct NowPlayingLiquidView: View {
     // MARK: - Battery-Efficient Scrubber (4 Hz when playing, paused completely otherwise)
 
     private var scrubberSection: some View {
-        TimelineView(.animation(minimumInterval: 0.25, paused: !viewModel.isPlaying || isDraggingScrubber)) { context in
+        TimelineView(.animation(minimumInterval: 0.25, paused: (!viewModel.isPlaying && !viewModel.hasActiveSleepTimer) || isDraggingScrubber)) { context in
             let currentPos = isDraggingScrubber
                 ? dragPosition
                 : viewModel.interpolatedPosition(at: context.date)
@@ -321,22 +430,53 @@ struct NowPlayingLiquidView: View {
 
                     Spacer()
 
-                    if let badge = viewModel.qualityBadgeText {
-                        Button {
-                            viewModel.showMacPicker = true
-                        } label: {
-                            HStack(spacing: 4) {
-                                Image(systemName: badge.contains("Lossless") ? "waveform" : "desktopcomputer")
-                                    .font(.system(size: 9.5, weight: .semibold))
-                                Text(badge)
-                                    .font(.system(size: 10.5, weight: .semibold))
+                    HStack(spacing: 6) {
+                        if let badge = viewModel.qualityBadgeText {
+                            Button {
+                                if viewModel.isStreamingToPhone {
+                                    viewModel.showDevicePicker = true
+                                } else {
+                                    viewModel.showMacPicker = true
+                                }
+                            } label: {
+                                HStack(spacing: 4) {
+                                    Image(systemName: viewModel.isStreamingToPhone ? "iphone" : (badge.contains("Lossless") ? "waveform" : "desktopcomputer"))
+                                        .font(.system(size: 9.5, weight: .semibold))
+                                    Text(badge)
+                                        .font(.system(size: 10.5, weight: .semibold))
+                                }
+                                .foregroundStyle(.white.opacity(0.58))
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 3)
+                                .background(Color.white.opacity(0.11), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
                             }
-                            .foregroundStyle(.white.opacity(0.58))
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 3)
-                            .background(Color.white.opacity(0.11), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+                            .buttonStyle(.plain)
                         }
-                        .buttonStyle(.plain)
+
+                        if viewModel.hasActiveSleepTimer {
+                            Button {
+                                viewModel.cancelSleepTimer()
+                            } label: {
+                                HStack(spacing: 3) {
+                                    Image(systemName: "moon.zzz.fill")
+                                        .font(.system(size: 9, weight: .semibold))
+                                    if viewModel.sleepTimerEndOfTrack {
+                                        Text("Fin")
+                                            .font(.system(size: 10, weight: .semibold))
+                                    } else if let endTS = viewModel.sleepTimerEndTimestamp {
+                                        let remaining = max(0, endTS - context.date.timeIntervalSince1970)
+                                        Text(formatSeconds(remaining))
+                                            .font(.system(size: 10, weight: .semibold).monospacedDigit())
+                                    }
+                                }
+                                .foregroundStyle(.orange)
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 3)
+                                .background(Color.orange.opacity(0.18), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Cancelar temporizador")
+                        }
                     }
 
                     Spacer()
@@ -398,15 +538,18 @@ struct NowPlayingLiquidView: View {
                 progress: min(1, max(0, localVolume / 100.0)),
                 isDragging: $isDraggingVolume,
                 fillOpacity: 0.78,
+                onDragStarted: {
+                    viewModel.beginVolumeDrag()
+                },
                 onDragChanged: { newProgress in
                     let vol = newProgress * 100.0
                     localVolume = vol
-                    viewModel.updateVolume(vol)
+                    viewModel.updateVolume(vol, isFinal: false)
                 },
                 onDragEnded: { finalProgress in
                     let vol = finalProgress * 100.0
                     localVolume = vol
-                    viewModel.updateVolume(vol)
+                    viewModel.updateVolume(vol, isFinal: true)
                 }
             )
 
@@ -497,6 +640,7 @@ private struct AppleMusicPillSlider: View {
     let progress: Double
     @Binding var isDragging: Bool
     var fillOpacity: Double = 0.75
+    var onDragStarted: (() -> Void)? = nil
     let onDragChanged: (Double) -> Void
     let onDragEnded: (Double) -> Void
 
@@ -521,6 +665,7 @@ private struct AppleMusicPillSlider: View {
                 DragGesture(minimumDistance: 0)
                     .onChanged { value in
                         if !isDragging {
+                            onDragStarted?()
                             withAnimation(.spring(response: 0.25, dampingFraction: 0.75)) {
                                 isDragging = true
                             }
