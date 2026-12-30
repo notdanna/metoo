@@ -33,17 +33,33 @@ final class RemoteViewModel: ObservableObject {
     @Published private(set) var currentArtwork: UIImage?
     @Published private(set) var primaryGlowColor: Color = Color(red: 0.22, green: 0.24, blue: 0.36)
     @Published private(set) var secondaryGlowColor: Color = Color(red: 0.12, green: 0.12, blue: 0.18)
+    private var primaryGlowRGB: (r: Double, g: Double, b: Double) = (0.98, 0.24, 0.36)
 
     // AirPlay, Queue, Playlists, Search
     @Published private(set) var activeDeviceName: String = "Mac"
     @Published private(set) var airPlayDevices: [AirPlayDevicePayload] = []
+    @Published private(set) var deviceVolumes: [String: Double] = [:]
     @Published private(set) var isStreamingToPhone = false
     @Published private(set) var isConnectingPhoneAudio = false
     @Published private(set) var currentPlaylistName: String?
+    @Published private(set) var currentPlaylistId: String?
+    @Published private(set) var recommendationsMode: Bool = false
     @Published private(set) var queueTracks: [QueueTrackPayload] = []
     @Published private(set) var playlists: [PlaylistPayload] = []
+    @Published private(set) var playlistTracksByID: [String: [QueueTrackPayload]] = [:]
+    @Published private(set) var loadingPlaylistID: String?
     @Published private(set) var librarySearchResults: [QueueTrackPayload] = []
     @Published private(set) var isSearchingLibrary = false
+
+    // Sleep Timer
+    @Published private(set) var sleepTimerEndTimestamp: TimeInterval?
+    @Published private(set) var sleepTimerEndOfTrack: Bool = false
+
+    // User Preferences (Hardware Volume & Live Activity)
+    @Published private(set) var hardwareVolumeControlEnabled: Bool = true
+    @Published private(set) var liveActivityEnabled: Bool = true
+    @Published private(set) var isAppForeground: Bool = true
+    let hardwareVolumeController = HardwareVolumeController()
 
     // Discovery & Connection
     @Published private(set) var connectionStatus: ConnectionStatus = .searching
@@ -54,6 +70,9 @@ final class RemoteViewModel: ObservableObject {
     private static let manualHostDefaultsKey = "metoo.manualHost"
     private static let cachedStateDefaultsKey = "metoo.cachedPlayerState"
     private static let cachedPlaylistsDefaultsKey = "metoo.cachedPlaylists"
+    private static let recommendationsModeDefaultsKey = "metoo.recommendationsMode"
+    private static let hardwareVolumeDefaultsKey = "metoo.hardwareVolumeControlEnabled"
+    private static let liveActivityDefaultsKey = "metoo.liveActivityEnabled"
 
     // UI Sheets & Feedback
     @Published var showDevicePicker = false
@@ -74,6 +93,18 @@ final class RemoteViewModel: ObservableObject {
 
     var isExternalAirPlayActive: Bool {
         isStreamingToPhone || airPlayDevices.contains { $0.selected && $0.kind != "computer" }
+    }
+
+    var selectedAirPlayCount: Int {
+        airPlayDevices.filter(\.selected).count
+    }
+
+    var isHardwareVolumeActive: Bool {
+        isAppForeground && hardwareVolumeControlEnabled && !isStreamingToPhone && !isConnectingPhoneAudio && connectedMacName != nil
+    }
+
+    var hasActiveSleepTimer: Bool {
+        sleepTimerEndOfTrack || (sleepTimerEndTimestamp.map { $0 > Date().timeIntervalSince1970 } ?? false)
     }
 
     var qualityBadgeText: String? {
@@ -97,10 +128,6 @@ final class RemoteViewModel: ObservableObject {
 
     // In-memory LRU artwork cache keyed by track signature
     private let artworkMemoryCache = NSCache<NSString, UIImage>()
-    private let playlistThumbMemoryCache = NSCache<NSString, UIImage>()
-    private var missingPlaylistThumbIDs = Set<String>()
-    private var inFlightPlaylistThumbIDs = Set<String>()
-    @Published private(set) var playlistThumbnails: [String: UIImage] = [:]
     private var displayedArtworkKey: String?
     private var artworkTask: Task<Void, Never>?
 
@@ -115,21 +142,78 @@ final class RemoteViewModel: ObservableObject {
     private var optimisticShuffleUntil: Date = .distantPast
     private var optimisticRepeatUntil: Date = .distantPast
     private var optimisticFavoriteUntil: Date = .distantPast
-    private var optimisticVolumeUntil: Date = .distantPast
+    private var optimisticRecommendationsUntil: Date = .distantPast
+    private var optimisticSleepTimerUntil: Date = .distantPast
+    private var optimisticQueueUntil: Date = .distantPast
+    private var optimisticSeekUntil: Date = .distantPast
+    private var pendingSeekPosition: Double?
 
-    // Volume throttling
+    // Volume settling & throttling (prevents slider bounce-back and stutter)
+    private var isUserDraggingVolume = false
+    private var pendingConfirmedVolume: Int?
+    private var optimisticVolumeUntil: Date = .distantPast
     private var lastVolumeSentAt: Date = .distantPast
     private var pendingVolumeWork: Task<Void, Never>?
 
+    // Per-AirPlay-device independent volume settling & throttling
+    private var draggingDeviceNames = Set<String>()
+    private var pendingDeviceVolumes: [String: Int] = [:]
+    private var optimisticDeviceVolumeUntil: [String: Date] = [:]
+    private var lastDeviceVolumeSentAt: [String: Date] = [:]
+    private var pendingDeviceVolumeWork: [String: Task<Void, Never>] = [:]
+    private var liveActivityObserver: NSObjectProtocol?
+
     init() {
         artworkMemoryCache.countLimit = 40
-        playlistThumbMemoryCache.countLimit = 80
         savedManualHost = UserDefaults.standard.string(forKey: Self.manualHostDefaultsKey) ?? ""
+        recommendationsMode = UserDefaults.standard.bool(forKey: Self.recommendationsModeDefaultsKey)
+        if UserDefaults.standard.object(forKey: Self.hardwareVolumeDefaultsKey) != nil {
+            hardwareVolumeControlEnabled = UserDefaults.standard.bool(forKey: Self.hardwareVolumeDefaultsKey)
+        }
+        if UserDefaults.standard.object(forKey: Self.liveActivityDefaultsKey) != nil {
+            liveActivityEnabled = UserDefaults.standard.bool(forKey: Self.liveActivityDefaultsKey)
+        }
         restoreCachedSessionState()
         setupBindings()
+        setupHardwareVolume()
+        setupLiveActivityObserver()
         browser.start()
         if !savedManualHost.isEmpty {
             connectManual(host: savedManualHost, announce: false)
+        }
+    }
+
+    deinit {
+        if let observer = liveActivityObserver {
+            NotificationCenter.default.removeObserver(observer)
+        }
+    }
+
+    private func setupHardwareVolume() {
+        hardwareVolumeController.onVolumeStep = { [weak self] delta in
+            guard let self else { return }
+            let target = max(0, min(100, (self.volume + delta).rounded()))
+            self.hapticPulse += 1
+            self.updateVolume(target, isFinal: true)
+        }
+    }
+
+    private func setupLiveActivityObserver() {
+        LiveActivityCommandDispatcher.inProcessHandler = { [weak self] action in
+            guard let self, case .connected = self.connectionStatus else { return false }
+            switch action {
+            case .playPause:
+                self.togglePlayPause()
+            case .next:
+                self.sendAction(.next)
+            case .previous:
+                self.sendAction(.previous)
+            case .toggleFavorite:
+                self.toggleFavorite()
+            case .togglePlaybackMode:
+                self.toggleRecommendationsMode()
+            }
+            return true
         }
     }
 
@@ -138,13 +222,17 @@ final class RemoteViewModel: ObservableObject {
     func handleScenePhaseChange(_ phase: ScenePhase) {
         switch phase {
         case .active:
+            isAppForeground = true
             browser.start()
-            if resolvedEndpoint == nil, !savedManualHost.isEmpty {
+            if connectionStatus == .disconnected {
+                reconnect()
+            } else if resolvedEndpoint == nil, !savedManualHost.isEmpty {
                 connectManual(host: savedManualHost, announce: false)
             } else {
                 client.resumeFromBackground()
             }
         case .background:
+            isAppForeground = false
             // Keep socket warm for 15s on quick app switches; keep indefinitely if streaming audio to iPhone
             if !isStreamingToPhone && !isConnectingPhoneAudio {
                 client.pauseForBackground(graceDelay: 15.0)
@@ -168,6 +256,11 @@ final class RemoteViewModel: ObservableObject {
         return min(duration, max(0, basePosition))
     }
 
+    private func persistLiveActivityEndpoint(_ endpoint: ResolvedEndpoint) {
+        UserDefaults.standard.set(endpoint.host, forKey: MetooLiveActivityDefaults.lastHostKey)
+        UserDefaults.standard.set(Int(endpoint.artworkPort), forKey: MetooLiveActivityDefaults.lastArtworkPortKey)
+    }
+
     // MARK: - Mac Connection
 
     func selectMac(_ mac: DiscoveredMac) {
@@ -175,6 +268,7 @@ final class RemoteViewModel: ObservableObject {
         browser.resolve(mac) { [weak self] resolved in
             guard let self, let resolved else { return }
             self.resolvedEndpoint = resolved
+            self.persistLiveActivityEndpoint(resolved)
             self.client.connect(to: resolved)
         }
     }
@@ -196,6 +290,7 @@ final class RemoteViewModel: ObservableObject {
             artworkPort: LiquidServiceConstants.defaultArtworkPort
         )
         resolvedEndpoint = endpoint
+        persistLiveActivityEndpoint(endpoint)
         client.connect(to: endpoint)
 
         if announce {
@@ -277,6 +372,100 @@ final class RemoteViewModel: ObservableObject {
         syncNowPlayingCenter()
     }
 
+    func playExplicit() {
+        guard !isPlaying else { return }
+        hapticPulse += 1
+        let now = Date()
+        basePosition = interpolatedPosition(at: now)
+        baseTimestamp = now.timeIntervalSince1970
+        playbackState = .playing
+        optimisticPlaybackUntil = now.addingTimeInterval(0.95)
+        client.send(.play)
+        syncNowPlayingCenter()
+    }
+
+    func pauseExplicit() {
+        guard isPlaying else { return }
+        hapticPulse += 1
+        let now = Date()
+        basePosition = interpolatedPosition(at: now)
+        baseTimestamp = now.timeIntervalSince1970
+        playbackState = .paused
+        optimisticPlaybackUntil = now.addingTimeInterval(0.95)
+        client.send(.pause)
+        syncNowPlayingCenter()
+    }
+
+    func toggleRecommendationsMode() {
+        setRecommendationsMode(!recommendationsMode)
+    }
+
+    func setRecommendationsMode(_ enabled: Bool) {
+        hapticPulse += 1
+        recommendationsMode = enabled
+        UserDefaults.standard.set(enabled, forKey: Self.recommendationsModeDefaultsKey)
+        optimisticRecommendationsUntil = Date().addingTimeInterval(1.0)
+        client.send(.setPlaybackMode(enabled ? .recommendations : .playlist))
+        syncLiveActivity()
+        showToast(
+            enabled
+                ? String(localized: "Al elegir canción: Recomendaciones")
+                : String(localized: "Al elegir canción: Seguir playlist")
+        )
+    }
+
+    func toggleHardwareVolumeControl() {
+        hapticPulse += 1
+        hardwareVolumeControlEnabled.toggle()
+        UserDefaults.standard.set(hardwareVolumeControlEnabled, forKey: Self.hardwareVolumeDefaultsKey)
+        showToast(
+            hardwareVolumeControlEnabled
+                ? String(localized: "Botones de volumen: Activados")
+                : String(localized: "Botones de volumen: Desactivados")
+        )
+    }
+
+    func toggleLiveActivity() {
+        hapticPulse += 1
+        liveActivityEnabled.toggle()
+        UserDefaults.standard.set(liveActivityEnabled, forKey: Self.liveActivityDefaultsKey)
+        syncLiveActivity()
+        showToast(
+            liveActivityEnabled
+                ? String(localized: "Live Activity: Activada")
+                : String(localized: "Live Activity: Desactivada")
+        )
+    }
+
+    // MARK: - Sleep Timer
+
+    func setSleepTimer(minutes: Int) {
+        hapticPulse += 1
+        sleepTimerEndOfTrack = false
+        sleepTimerEndTimestamp = Date().timeIntervalSince1970 + TimeInterval(minutes * 60)
+        optimisticSleepTimerUntil = Date().addingTimeInterval(1.2)
+        client.send(.setSleepTimer(minutes: minutes, endOfTrack: false))
+        showToast(String(localized: "Temporizador: \(minutes) min"))
+    }
+
+    func setSleepTimerEndOfTrack() {
+        hapticPulse += 1
+        sleepTimerEndTimestamp = nil
+        sleepTimerEndOfTrack = true
+        optimisticSleepTimerUntil = Date().addingTimeInterval(1.2)
+        client.send(.setSleepTimer(minutes: nil, endOfTrack: true))
+        showToast(String(localized: "Se pausará al terminar la canción"))
+    }
+
+    func cancelSleepTimer() {
+        hapticPulse += 1
+        sleepTimerEndTimestamp = nil
+        sleepTimerEndOfTrack = false
+        optimisticSleepTimerUntil = Date().addingTimeInterval(1.2)
+        client.send(.setSleepTimer(minutes: 0, endOfTrack: false))
+        showToast(String(localized: "Temporizador cancelado"))
+    }
+
     func toggleShuffle() {
         hapticPulse += 1
         shuffleEnabled.toggle()
@@ -298,8 +487,9 @@ final class RemoteViewModel: ObservableObject {
     func toggleFavorite() {
         hapticPulse += 1
         isFavorited.toggle()
-        optimisticFavoriteUntil = Date().addingTimeInterval(0.6)
-        client.send(.toggleFavorite)
+        optimisticFavoriteUntil = Date().addingTimeInterval(1.2)
+        client.send(.setFavorite(isFavorited))
+        syncLiveActivity()
     }
 
     func sendAction(_ action: RemoteCommand) {
@@ -309,28 +499,60 @@ final class RemoteViewModel: ObservableObject {
 
     func seek(to position: Double) {
         hapticPulse += 1
+        let now = Date()
         basePosition = position
-        baseTimestamp = Date().timeIntervalSince1970
+        baseTimestamp = now.timeIntervalSince1970
+        pendingSeekPosition = position
+        optimisticSeekUntil = now.addingTimeInterval(0.9)
         client.send(.seek(position: position))
         syncNowPlayingCenter()
     }
 
-    func updateVolume(_ newVolume: Double) {
-        let clamped = max(0, min(100, newVolume))
-        volume = clamped
-        optimisticVolumeUntil = Date().addingTimeInterval(0.35)
+    func beginVolumeDrag() {
+        isUserDraggingVolume = true
+        pendingVolumeWork?.cancel()
+        pendingVolumeWork = nil
+    }
 
+    func cancelVolumeDrag() {
+        isUserDraggingVolume = false
+        pendingVolumeWork?.cancel()
+        pendingVolumeWork = nil
+    }
+
+    func updateVolume(_ newVolume: Double, isFinal: Bool = false) {
+        let clamped = max(0, min(100, newVolume))
+        let roundedTarget = Int(clamped.rounded())
+        volume = clamped
+        pendingConfirmedVolume = roundedTarget
+        optimisticVolumeUntil = Date().addingTimeInterval(1.6)
+
+        if isFinal {
+            isUserDraggingVolume = false
+            pendingVolumeWork?.cancel()
+            pendingVolumeWork = nil
+            lastVolumeSentAt = Date()
+            client.send(.setVolume(roundedTarget))
+            return
+        }
+
+        isUserDraggingVolume = true
         let now = Date()
-        if now.timeIntervalSince(lastVolumeSentAt) >= 0.05 {
+        if now.timeIntervalSince(lastVolumeSentAt) >= 0.085 {
+            pendingVolumeWork?.cancel()
+            pendingVolumeWork = nil
             lastVolumeSentAt = now
-            client.send(.setVolume(Int(clamped.rounded())))
+            client.send(.setVolume(roundedTarget))
         } else {
             pendingVolumeWork?.cancel()
             pendingVolumeWork = Task { [weak self] in
-                try? await Task.sleep(nanoseconds: 50_000_000)
+                try? await Task.sleep(nanoseconds: 85_000_000)
                 guard !Task.isCancelled, let self else { return }
+                let latest = Int(self.volume.rounded())
+                self.pendingConfirmedVolume = latest
+                self.optimisticVolumeUntil = Date().addingTimeInterval(1.6)
                 self.lastVolumeSentAt = Date()
-                self.client.send(.setVolume(Int(self.volume.rounded())))
+                self.client.send(.setVolume(latest))
             }
         }
     }
@@ -346,6 +568,8 @@ final class RemoteViewModel: ObservableObject {
     func enablePhoneAudio() {
         guard let endpoint = resolvedEndpoint else { return }
         hapticPulse += 1
+        // Synchronously suspend hardware-volume interception before AVAudioSession switches to .playback
+        hardwareVolumeController.setActive(false, restoreSystemVolume: false)
         audioReceiver.start(host: endpoint.host, port: endpoint.artworkPort)
     }
 
@@ -366,98 +590,117 @@ final class RemoteViewModel: ObservableObject {
                 name: $0.name,
                 selected: $0.name == device.name,
                 kind: $0.kind,
-                available: $0.available
+                available: $0.available,
+                volume: $0.volume
             )
         }
         client.send(.selectAirPlayDevice(named: device.name))
     }
 
+    func toggleAirPlayDevice(_ device: AirPlayDevicePayload) {
+        hapticPulse += 1
+        if isStreamingToPhone || isConnectingPhoneAudio {
+            audioReceiver.stop()
+            selectAirPlayDevice(device)
+            return
+        }
+
+        let currentSelectedCount = airPlayDevices.filter(\.selected).count
+        if device.selected && currentSelectedCount <= 1 {
+            // Keep at least one output active
+            return
+        }
+
+        let nextSelected = !device.selected
+        airPlayDevices = airPlayDevices.map {
+            guard $0.name == device.name else { return $0 }
+            return AirPlayDevicePayload(
+                id: $0.id,
+                name: $0.name,
+                selected: nextSelected,
+                kind: $0.kind,
+                available: $0.available,
+                volume: $0.volume
+            )
+        }
+        if let firstSelected = airPlayDevices.first(where: { $0.selected }) {
+            activeDeviceName = firstSelected.name
+        }
+        client.send(.toggleAirPlayDevice(named: device.name))
+    }
+
+    func displayedVolume(for device: AirPlayDevicePayload) -> Double {
+        if let local = deviceVolumes[device.name] {
+            return local
+        }
+        if let devVol = device.volume {
+            return Double(devVol)
+        }
+        return volume
+    }
+
+    func beginDeviceVolumeDrag(deviceName: String) {
+        draggingDeviceNames.insert(deviceName)
+        pendingDeviceVolumeWork[deviceName]?.cancel()
+        pendingDeviceVolumeWork.removeValue(forKey: deviceName)
+    }
+
+    func cancelAllDeviceVolumeDrags() {
+        draggingDeviceNames.removeAll()
+        for task in pendingDeviceVolumeWork.values {
+            task.cancel()
+        }
+        pendingDeviceVolumeWork.removeAll()
+    }
+
+    func updateAirPlayDeviceVolume(deviceName: String, volume newVolume: Double, isFinal: Bool = false) {
+        let clamped = max(0, min(100, newVolume))
+        let roundedTarget = Int(clamped.rounded())
+        deviceVolumes[deviceName] = clamped
+        pendingDeviceVolumes[deviceName] = roundedTarget
+        optimisticDeviceVolumeUntil[deviceName] = Date().addingTimeInterval(1.6)
+
+        if isFinal {
+            draggingDeviceNames.remove(deviceName)
+            pendingDeviceVolumeWork[deviceName]?.cancel()
+            pendingDeviceVolumeWork.removeValue(forKey: deviceName)
+            lastDeviceVolumeSentAt[deviceName] = Date()
+            client.send(.setAirPlayDeviceVolume(named: deviceName, volume: roundedTarget))
+            return
+        }
+
+        draggingDeviceNames.insert(deviceName)
+        let now = Date()
+        let lastSent = lastDeviceVolumeSentAt[deviceName] ?? .distantPast
+        if now.timeIntervalSince(lastSent) >= 0.085 {
+            pendingDeviceVolumeWork[deviceName]?.cancel()
+            pendingDeviceVolumeWork.removeValue(forKey: deviceName)
+            lastDeviceVolumeSentAt[deviceName] = now
+            client.send(.setAirPlayDeviceVolume(named: deviceName, volume: roundedTarget))
+        } else {
+            pendingDeviceVolumeWork[deviceName]?.cancel()
+            pendingDeviceVolumeWork[deviceName] = Task { [weak self] in
+                try? await Task.sleep(nanoseconds: 85_000_000)
+                guard !Task.isCancelled, let self else { return }
+                let latest = Int((self.deviceVolumes[deviceName] ?? clamped).rounded())
+                self.pendingDeviceVolumes[deviceName] = latest
+                self.optimisticDeviceVolumeUntil[deviceName] = Date().addingTimeInterval(1.6)
+                self.lastDeviceVolumeSentAt[deviceName] = Date()
+                self.client.send(.setAirPlayDeviceVolume(named: deviceName, volume: latest))
+            }
+        }
+    }
+
     func loadPlaylists() {
-        missingPlaylistThumbIDs.removeAll()
         client.send(.fetchPlaylists)
     }
 
-    // MARK: - Cached Playlist Thumbnails (RAM + Disk + Fast HTTP 160px JPEG)
-
-    private static var playlistThumbCacheDir: URL? {
-        guard let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first else {
-            return nil
-        }
-        let dir = caches.appendingPathComponent("metoo_playlist_thumbs_v2", isDirectory: true)
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        return dir
-    }
-
-    private static func playlistThumbDiskURL(for playlistID: String) -> URL? {
-        let safeName = playlistID.replacingOccurrences(of: ":", with: "_")
-            .replacingOccurrences(of: "/", with: "_")
-        return playlistThumbCacheDir?.appendingPathComponent("\(safeName).jpg")
-    }
-
-    func cachedPlaylistThumbnail(for playlistID: String) -> UIImage? {
-        if let img = playlistThumbnails[playlistID] {
-            return img
-        }
-        if let img = playlistThumbMemoryCache.object(forKey: playlistID as NSString) {
-            return img
-        }
-        return nil
-    }
-
-    func loadPlaylistThumbnailIfNeeded(for playlistID: String) {
-        if playlistThumbnails[playlistID] != nil
-            || missingPlaylistThumbIDs.contains(playlistID)
-            || inFlightPlaylistThumbIDs.contains(playlistID) {
+    func loadPlaylistTracks(for playlistID: String, force: Bool = false) {
+        if !force, let cached = playlistTracksByID[playlistID], !cached.isEmpty {
             return
         }
-
-        if let mem = playlistThumbMemoryCache.object(forKey: playlistID as NSString) {
-            playlistThumbnails[playlistID] = mem
-            return
-        }
-
-        inFlightPlaylistThumbIDs.insert(playlistID)
-        let url = resolvedEndpoint?.playlistThumbnailURL(for: playlistID)
-        let diskURL = Self.playlistThumbDiskURL(for: playlistID)
-
-        Task { [weak self] in
-            guard let self else { return }
-
-            // 1. Try local disk cache immediately
-            if let diskURL,
-               let data = try? Data(contentsOf: diskURL),
-               let diskImg = UIImage(data: data) {
-                self.playlistThumbMemoryCache.setObject(diskImg, forKey: playlistID as NSString)
-                self.playlistThumbnails[playlistID] = diskImg
-                self.inFlightPlaylistThumbIDs.remove(playlistID)
-                return
-            }
-
-            // 2. Fetch tiny 160px JPEG from Mac HTTP endpoint
-            guard let url else {
-                self.inFlightPlaylistThumbIDs.remove(playlistID)
-                return
-            }
-
-            var req = URLRequest(url: url, cachePolicy: .returnCacheDataElseLoad, timeoutInterval: 4.0)
-            req.setValue("close", forHTTPHeaderField: "Connection")
-
-            if let (data, response) = try? await URLSession.shared.data(for: req),
-               let http = response as? HTTPURLResponse,
-               (200...299).contains(http.statusCode),
-               let image = UIImage(data: data) {
-                self.playlistThumbMemoryCache.setObject(image, forKey: playlistID as NSString)
-                self.playlistThumbnails[playlistID] = image
-                if let diskURL {
-                    DispatchQueue.global(qos: .utility).async {
-                        try? data.write(to: diskURL, options: .atomic)
-                    }
-                }
-            } else {
-                self.missingPlaylistThumbIDs.insert(playlistID)
-            }
-            self.inFlightPlaylistThumbIDs.remove(playlistID)
-        }
+        loadingPlaylistID = playlistID
+        client.send(.fetchPlaylistTracks(playlistId: playlistID))
     }
 
     func playPlaylist(_ playlist: PlaylistPayload) {
@@ -466,9 +709,49 @@ final class RemoteViewModel: ObservableObject {
         showPlaylistsSheet = false
     }
 
-    func playTrack(_ track: QueueTrackPayload) {
+    func playTrack(_ track: QueueTrackPayload, fromPlaylistID playlistID: String? = nil) {
         hapticPulse += 1
-        client.send(.playTrack(id: track.id))
+        let mode: TrackPlaybackMode = recommendationsMode ? .recommendations : .playlist
+        client.send(.playTrack(id: track.id, playlistId: playlistID, playMode: mode))
+    }
+
+    func playAlbum(name: String, artist: String?) {
+        hapticPulse += 1
+        client.send(.playAlbum(name: name, artist: artist))
+        showToast(String(localized: "Reproduciendo álbum · \(name)"))
+    }
+
+    func playArtist(name: String) {
+        hapticPulse += 1
+        client.send(.playArtist(name: name))
+        showToast(String(localized: "Reproduciendo · \(name)"))
+    }
+
+    func removeQueueItem(at index: Int) {
+        guard index >= 0, index < queueTracks.count else { return }
+        let minEditable = queueTracks.firstIndex(where: { $0.isCurrent }).map { $0 + 1 } ?? 0
+        guard index >= minEditable else { return }
+        let target = queueTracks[index]
+        hapticPulse += 1
+        optimisticQueueUntil = Date().addingTimeInterval(0.9)
+        queueTracks.remove(at: index)
+        client.send(.removeFromQueue(trackId: target.id, queueIndex: index))
+    }
+
+    func moveQueueItem(fromOffsets source: IndexSet, toOffset destination: Int) {
+        guard let fromIdx = source.first, fromIdx >= 0, fromIdx < queueTracks.count else { return }
+        let minAllowedDest = queueTracks.firstIndex(where: { $0.isCurrent }).map { $0 + 1 } ?? 0
+        guard fromIdx >= minAllowedDest else { return }
+
+        let rawDest = max(minAllowedDest, min(queueTracks.count, destination))
+        let finalIndex = rawDest > fromIdx ? rawDest - 1 : rawDest
+        guard finalIndex >= minAllowedDest, finalIndex < queueTracks.count, finalIndex != fromIdx else { return }
+
+        hapticPulse += 1
+        optimisticQueueUntil = Date().addingTimeInterval(0.9)
+        let item = queueTracks.remove(at: fromIdx)
+        queueTracks.insert(item, at: finalIndex)
+        client.send(.moveQueueItem(fromIndex: fromIdx, toIndex: finalIndex))
     }
 
     func enqueueNext(_ track: QueueTrackPayload) {
@@ -573,6 +856,7 @@ final class RemoteViewModel: ObservableObject {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] active in
                 self?.isStreamingToPhone = active
+                self?.syncLiveActivity()
                 if active {
                     self?.syncNowPlayingCenter()
                 }
@@ -583,6 +867,7 @@ final class RemoteViewModel: ObservableObject {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] connecting in
                 self?.isConnectingPhoneAudio = connecting
+                self?.syncLiveActivity()
             }
             .store(in: &cancellables)
 
@@ -592,6 +877,10 @@ final class RemoteViewModel: ObservableObject {
                 switch action {
                 case "playpause":
                     self.togglePlayPause()
+                case "play":
+                    self.playExplicit()
+                case "pause":
+                    self.pauseExplicit()
                 case "next":
                     self.sendAction(.next)
                 case "previous":
@@ -619,6 +908,13 @@ final class RemoteViewModel: ObservableObject {
             let incoming = envelope.playlists ?? []
             playlists = incoming
             persistPlaylistsCache(incoming)
+        case "playlist_tracks_response":
+            if let plID = envelope.playlistId {
+                playlistTracksByID[plID] = envelope.playlistTracks ?? []
+                if loadingPlaylistID == plID {
+                    loadingPlaylistID = nil
+                }
+            }
         case "search_response":
             if let q = envelope.searchQuery,
                q.trimmingCharacters(in: .whitespacesAndNewlines) != latestSearchQuery {
@@ -634,19 +930,58 @@ final class RemoteViewModel: ObservableObject {
     private func applyPlayerState(_ state: PlayerStateData) {
         let now = Date()
 
+        let canApplyPosition: Bool
+        if let targetPos = pendingSeekPosition, now < optimisticSeekUntil {
+            if abs(state.position - targetPos) <= 2.5 {
+                pendingSeekPosition = nil
+                optimisticSeekUntil = .distantPast
+                canApplyPosition = true
+            } else {
+                canApplyPosition = false
+            }
+        } else {
+            pendingSeekPosition = nil
+            canApplyPosition = true
+        }
+
         if state.playbackState == playbackState {
             optimisticPlaybackUntil = .distantPast
             playbackState = state.playbackState
-            basePosition = state.position
-            baseTimestamp = state.timestamp
+            if canApplyPosition {
+                basePosition = state.position
+                baseTimestamp = state.timestamp
+            }
         } else if now >= optimisticPlaybackUntil {
             playbackState = state.playbackState
-            basePosition = state.position
-            baseTimestamp = state.timestamp
+            if canApplyPosition {
+                basePosition = state.position
+                baseTimestamp = state.timestamp
+            }
         }
 
-        if now >= optimisticVolumeUntil {
-            volume = Double(state.volume)
+        // Prevent volume slider bounce-back: ignore intermediate/stale packets while dragging or settling
+        if !isUserDraggingVolume {
+            if let targetVol = pendingConfirmedVolume {
+                if abs(state.volume - targetVol) <= 1 {
+                    pendingConfirmedVolume = nil
+                    optimisticVolumeUntil = .distantPast
+                    volume = Double(state.volume)
+                } else if now >= optimisticVolumeUntil {
+                    pendingConfirmedVolume = nil
+                    volume = Double(state.volume)
+                }
+            } else {
+                volume = Double(state.volume)
+            }
+        }
+
+        if let incomingRec = state.recommendationsMode {
+            if incomingRec == recommendationsMode {
+                optimisticRecommendationsUntil = .distantPast
+            } else if now >= optimisticRecommendationsUntil {
+                recommendationsMode = incomingRec
+                UserDefaults.standard.set(incomingRec, forKey: Self.recommendationsModeDefaultsKey)
+            }
         }
 
         if let incomingShuffle = state.shuffleEnabled {
@@ -668,8 +1003,34 @@ final class RemoteViewModel: ObservableObject {
         duration = state.duration
         activeDeviceName = state.currentDevice
         airPlayDevices = state.airPlayDevices
+        for device in state.airPlayDevices {
+            guard let incomingVol = device.volume else { continue }
+            if draggingDeviceNames.contains(device.name) { continue }
+            if let pending = pendingDeviceVolumes[device.name] {
+                let until = optimisticDeviceVolumeUntil[device.name] ?? .distantPast
+                if abs(incomingVol - pending) <= 1 || now >= until {
+                    pendingDeviceVolumes.removeValue(forKey: device.name)
+                    optimisticDeviceVolumeUntil.removeValue(forKey: device.name)
+                    deviceVolumes[device.name] = Double(incomingVol)
+                }
+            } else {
+                deviceVolumes[device.name] = Double(incomingVol)
+            }
+        }
         currentPlaylistName = state.currentPlaylistName
-        queueTracks = state.queue ?? []
+        currentPlaylistId = state.currentPlaylistId
+        let incomingQueue = state.queue ?? []
+        if incomingQueue == queueTracks || now >= optimisticQueueUntil {
+            optimisticQueueUntil = .distantPast
+            queueTracks = incomingQueue
+        }
+        let incomingSleepEnd = state.sleepTimerEndTimestamp
+        let incomingSleepEOT = state.sleepTimerEndOfTrack ?? false
+        if (incomingSleepEnd == sleepTimerEndTimestamp && incomingSleepEOT == sleepTimerEndOfTrack) || now >= optimisticSleepTimerUntil {
+            optimisticSleepTimerUntil = .distantPast
+            sleepTimerEndTimestamp = incomingSleepEnd
+            sleepTimerEndOfTrack = incomingSleepEOT
+        }
 
         if let track = state.track {
             let newArtworkKey = artworkKey(for: track)
@@ -705,6 +1066,7 @@ final class RemoteViewModel: ObservableObject {
 
         persistPlayerStateCache(state)
         syncNowPlayingCenter()
+        syncLiveActivity()
     }
 
     // MARK: - Instant Launch Disk Cache
@@ -743,6 +1105,7 @@ final class RemoteViewModel: ObservableObject {
         activeDeviceName = state.currentDevice
         airPlayDevices = state.airPlayDevices
         currentPlaylistName = state.currentPlaylistName
+        currentPlaylistId = state.currentPlaylistId
         queueTracks = state.queue ?? []
 
         if let artURL = Self.lastArtworkDiskURL,
@@ -756,6 +1119,7 @@ final class RemoteViewModel: ObservableObject {
                 let colors = await Self.extractAmbientColors(from: image)
                 self?.primaryGlowColor = colors.primary
                 self?.secondaryGlowColor = colors.secondary
+                self?.primaryGlowRGB = colors.primaryRGB
             }
         }
     }
@@ -782,6 +1146,7 @@ final class RemoteViewModel: ObservableObject {
     }
 
     private func syncNowPlayingCenter() {
+        syncLiveActivity()
         guard isStreamingToPhone else { return }
         audioReceiver.updateNowPlayingInfo(
             title: trackName,
@@ -791,6 +1156,44 @@ final class RemoteViewModel: ObservableObject {
             position: interpolatedPosition(at: Date()),
             isPlaying: isPlaying,
             artwork: currentArtwork
+        )
+    }
+
+    private func syncLiveActivity() {
+        // When streaming live audio to this iPhone, iOS already displays the native Now Playing
+        // Dynamic Island; end our custom Live Activity so the two islands never duplicate.
+        let shouldShowCustomActivity = liveActivityEnabled && !isStreamingToPhone && !isConnectingPhoneAudio
+        // Keep the Live Activity alive while WebSocket is gracefully paused in background (.paused)
+        let connectionAllowsActivity: Bool
+        switch connectionStatus {
+        case .connected, .paused:
+            connectionAllowsActivity = true
+        default:
+            connectionAllowsActivity = false
+        }
+        // Only pass artwork when displayedArtworkKey actually belongs to the current trackID
+        // so the previous track's cover is never briefly cached under the new track's ID.
+        let verifiedArtwork: UIImage?
+        if let tid = trackID, let key = displayedArtworkKey, key.hasPrefix("\(tid)|") {
+            verifiedArtwork = currentArtwork
+        } else {
+            verifiedArtwork = nil
+        }
+        MetooLiveActivityManager.shared.update(
+            enabled: shouldShowCustomActivity,
+            isConnected: connectionAllowsActivity,
+            macName: connectedMacName ?? resolvedEndpoint?.macName ?? "Mac",
+            trackID: trackID,
+            trackName: trackName,
+            artistName: artistName,
+            isPlaying: isPlaying,
+            isFavorited: isFavorited,
+            recommendationsMode: recommendationsMode,
+            position: interpolatedPosition(at: Date()),
+            duration: duration,
+            deviceName: activeDeviceName,
+            accentRGB: primaryGlowRGB,
+            artwork: verifiedArtwork
         )
     }
 
@@ -895,15 +1298,16 @@ final class RemoteViewModel: ObservableObject {
                 self.currentArtwork = image
                 self.primaryGlowColor = colors.primary
                 self.secondaryGlowColor = colors.secondary
+                self.primaryGlowRGB = colors.primaryRGB
             }
             self.persistArtworkToDisk(image)
             self.syncNowPlayingCenter()
         }
     }
 
-    private nonisolated static func extractAmbientColors(from image: UIImage) async -> (primary: Color, secondary: Color) {
+    private nonisolated static func extractAmbientColors(from image: UIImage) async -> (primary: Color, secondary: Color, primaryRGB: (Double, Double, Double)) {
         guard let cgImage = image.cgImage else {
-            return (Color(red: 0.22, green: 0.24, blue: 0.36), Color(red: 0.12, green: 0.12, blue: 0.18))
+            return (Color(red: 0.22, green: 0.24, blue: 0.36), Color(red: 0.12, green: 0.12, blue: 0.18), (0.98, 0.24, 0.36))
         }
 
         let width = 8
@@ -922,7 +1326,7 @@ final class RemoteViewModel: ObservableObject {
             space: colorSpace,
             bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
         ) else {
-            return (Color(red: 0.22, green: 0.24, blue: 0.36), Color(red: 0.12, green: 0.12, blue: 0.18))
+            return (Color(red: 0.22, green: 0.24, blue: 0.36), Color(red: 0.12, green: 0.12, blue: 0.18), (0.98, 0.24, 0.36))
         }
 
         context.interpolationQuality = .medium
@@ -956,6 +1360,6 @@ final class RemoteViewModel: ObservableObject {
             green: min(0.65, (botG / max(1, botCount)) * 0.78),
             blue: min(0.65, (botB / max(1, botCount)) * 0.78)
         )
-        return (primary, secondary)
+        return (primary, secondary, (max(0.25, pR * 1.25), max(0.25, pG * 1.25), max(0.25, pB * 1.25)))
     }
 }
