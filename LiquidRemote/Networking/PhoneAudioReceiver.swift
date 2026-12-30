@@ -19,7 +19,21 @@ final class PhoneAudioReceiver: ObservableObject {
     private var connection: NWConnection?
     private var headerParsed = false
     private var incomingBuffer = Data()
-    private var sessionToken: UInt64 = 0
+    private let tokenLock = NSLock()
+    private var _sessionToken: UInt64 = 0
+
+    private func nextSessionToken() -> UInt64 {
+        tokenLock.lock()
+        defer { tokenLock.unlock() }
+        _sessionToken &+= 1
+        return _sessionToken
+    }
+
+    private func isCurrentSession(_ token: UInt64) -> Bool {
+        tokenLock.lock()
+        defer { tokenLock.unlock() }
+        return _sessionToken == token
+    }
 
     // Audio playback engine
     private var audioEngine: AVAudioEngine?
@@ -64,12 +78,11 @@ final class PhoneAudioReceiver: ObservableObject {
 
     func start(host: String, port: UInt16) {
         // Tear down any previous stream cleanly BEFORE registering the new session
-        sessionToken &+= 1
-        let myToken = sessionToken
+        let myToken = nextSessionToken()
         teardownConnectionAndEngine(deactivateSession: false)
 
         DispatchQueue.main.async {
-            guard self.sessionToken == myToken else { return }
+            guard self.isCurrentSession(myToken) else { return }
             self.isConnecting = true
         }
 
@@ -77,7 +90,7 @@ final class PhoneAudioReceiver: ObservableObject {
             try setupAudioSessionAndEngine()
         } catch {
             DispatchQueue.main.async {
-                guard self.sessionToken == myToken else { return }
+                guard self.isCurrentSession(myToken) else { return }
                 self.isConnecting = false
                 self.isActive = false
             }
@@ -85,7 +98,7 @@ final class PhoneAudioReceiver: ObservableObject {
         }
 
         DispatchQueue.main.async {
-            guard self.sessionToken == myToken else { return }
+            guard self.isCurrentSession(myToken) else { return }
             UIApplication.shared.beginReceivingRemoteControlEvents()
             self.setupRemoteCommandCenter()
         }
@@ -103,18 +116,18 @@ final class PhoneAudioReceiver: ObservableObject {
         connection = conn
 
         conn.stateUpdateHandler = { [weak self] state in
-            guard let self, self.sessionToken == myToken else { return }
+            guard let self, self.isCurrentSession(myToken) else { return }
             switch state {
             case .ready:
                 let req = "GET /audio/stream HTTP/1.1\r\nHost: \(host)\r\nConnection: keep-alive\r\n\r\n"
                 conn.send(content: Data(req.utf8), completion: .contentProcessed { [weak self] err in
-                    guard let self, self.sessionToken == myToken else { return }
+                    guard let self, self.isCurrentSession(myToken) else { return }
                     if err != nil {
                         self.stop()
                         return
                     }
                     DispatchQueue.main.async {
-                        guard self.sessionToken == myToken else { return }
+                        guard self.isCurrentSession(myToken) else { return }
                         self.isConnecting = false
                         self.isActive = true
                     }
@@ -131,12 +144,11 @@ final class PhoneAudioReceiver: ObservableObject {
     }
 
     func stop() {
-        sessionToken &+= 1
-        let stopToken = sessionToken
+        let stopToken = nextSessionToken()
         teardownConnectionAndEngine(deactivateSession: true)
 
         DispatchQueue.main.async { [weak self] in
-            guard let self, self.sessionToken == stopToken else { return }
+            guard let self, self.isCurrentSession(stopToken) else { return }
             self.teardownRemoteCommandCenter()
             UIApplication.shared.endReceivingRemoteControlEvents()
             MPNowPlayingInfoCenter.default().playbackState = .stopped
@@ -270,7 +282,7 @@ final class PhoneAudioReceiver: ObservableObject {
 
     private func receiveNextChunk(on conn: NWConnection, token: UInt64) {
         conn.receive(minimumIncompleteLength: 1, maximumLength: 32_768) { [weak self] data, _, isComplete, error in
-            guard let self, self.sessionToken == token else { return }
+            guard let self, self.isCurrentSession(token) else { return }
             if let data, !data.isEmpty {
                 self.processIncomingBytes(data)
             }
@@ -438,7 +450,13 @@ final class PhoneAudioReceiver: ObservableObject {
 
             if underrun {
                 self.decodeQueue.async { [weak self] in
-                    self?.playerNode?.pause()
+                    guard let self else { return }
+                    self.bufferLock.lock()
+                    let stillUnderrun = !self.hasStartedPlayback && self.scheduledChunksCount == 0
+                    self.bufferLock.unlock()
+                    if stillUnderrun {
+                        self.playerNode?.pause()
+                    }
                 }
             }
         }
@@ -462,11 +480,11 @@ final class PhoneAudioReceiver: ObservableObject {
         center.changePlaybackPositionCommand.isEnabled = true
 
         let playToken = center.playCommand.addTarget { [weak self] _ in
-            self?.onRemoteCommand?("playpause")
+            self?.onRemoteCommand?("play")
             return .success
         }
         let pauseToken = center.pauseCommand.addTarget { [weak self] _ in
-            self?.onRemoteCommand?("playpause")
+            self?.onRemoteCommand?("pause")
             return .success
         }
         let toggleToken = center.togglePlayPauseCommand.addTarget { [weak self] _ in
