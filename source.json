@@ -20,6 +20,15 @@
       "category": "entertainment",
       "versions": [
         {
+          "version": "1.1.0",
+          "buildVersion": "5",
+          "date": "2026-12-30",
+          "localizedDescription": "• ci(release): bump LiquidRemoteWidgets Info.plist in automated release workflow\n• feat(ui): polish Now Playing, Search, Queue/Playlists, multi-room AirPlay, and localization\n• feat(state): wire favorites, playback modes, queue editing, sleep timer, and volume settling\n• feat(audio): add hardware volume button controller and refine phone audio streaming\n• feat(live-activity): add Dynamic Island & Lock Screen widget extension with background HTTP controls\n• feat(protocol): add playback modes, multi-room AirPlay, queue editing, sleep timer, and explicit controls\n• chore(release): publish v1.0.2 [skip ci]",
+          "downloadURL": "https://github.com/notdanna/metoo/releases/download/v1.1.0/metoo.ipa",
+          "size": 1542631,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "1.0.2",
           "buildVersion": "4",
           "date": "2026-12-22",
